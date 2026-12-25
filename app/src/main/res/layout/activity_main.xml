@@ -47,6 +47,22 @@
             layout="@layout/row_value" />
 
         <include
+            android:id="@+id/rowL1"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowL2"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowR1"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowR2"
+            layout="@layout/row_value" />
+
+        <include
             android:id="@+id/rowClosedTimeout"
             layout="@layout/row_value" />
 
@@ -76,6 +92,10 @@
 
         <include
             android:id="@+id/swFunctionKey"
+            layout="@layout/row_switch" />
+
+        <include
+            android:id="@+id/swShoulder"
             layout="@layout/row_switch" />
 
         <include

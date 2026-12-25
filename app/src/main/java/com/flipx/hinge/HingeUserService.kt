@@ -1,10 +1,12 @@
 package com.flipx.hinge
 
+import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 
 class HingeUserService : IUserService.Stub {
@@ -41,6 +43,27 @@ class HingeUserService : IUserService.Stub {
         override fun onLongPress() = runKeyAction(functionKey.long)
     })
 
+    @Volatile private var shoulderButtons = ShoulderConfig()
+    @Volatile private var frontApp: String? = null
+
+    /** The buttons that are remapped at this moment. Both the actions and the blocking follow
+     *  this, so a press can't be blocked without its action running. */
+    @Volatile private var activeButtons = emptySet<ShoulderButton>()
+    private var blocker: IButtonBlocker? = null
+
+    /** Guards [blocker] and changes to [activeButtons]. Separate from [lock], which a flip holds
+     *  for its whole sequence. */
+    private val buttonsLock = Any()
+    private val shoulderPresses = ShoulderPresses()
+    private val shoulderActions = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "flipx-shoulder-buttons").apply { isDaemon = true }
+    }
+
+    private val joypad = JoypadReader { line ->
+        functionKeyWatcher.onLine(line)
+        shoulderPresses.onLine(line)?.let { onShoulderPress(it) }
+    }
+
     override fun destroy() {
         stopWatch()
         // Shizuku expects this; otherwise every update leaves an idle daemon behind.
@@ -52,6 +75,7 @@ class HingeUserService : IUserService.Stub {
         // Flips made while no daemon was running were missed, so start from the real position.
         val initiallyOpen = readHingeOpen()
         if (initiallyOpen != null) synchronized(lock) { hinge.reset(initiallyOpen) }
+        updateActiveButtons()
         val t = Thread({
             // Not on the caller's thread: this waits for the app's main thread to handle a
             // broadcast, and that thread is the one blocked calling us.
@@ -77,7 +101,7 @@ class HingeUserService : IUserService.Stub {
         watcherProcess = null
         appWatcherProcess?.destroy()
         appWatcherProcess = null
-        functionKeyWatcher.stop()
+        joypad.setRunning(false)
         watcherThread = null
         Log.i(TAG, "watcher stopped")
     }
@@ -121,6 +145,7 @@ class HingeUserService : IUserService.Stub {
     override fun setSwitchRules(switchFromApps: Boolean, stay: List<String>?, leave: List<String>?) {
         switchRules = SwitchRules(switchFromApps, stay.orEmpty().toSet(), leave.orEmpty().toSet())
         Log.i(TAG, "switch rules := $switchRules")
+        updateActiveButtons()
     }
 
     override fun setFunctionKey(enabled: Boolean, shortOpen: String?, shortClosed: String?, longPress: String?) {
@@ -131,7 +156,66 @@ class HingeUserService : IUserService.Stub {
             KeyAction.parse(longPress, KeyAction.HOME),
         )
         Log.i(TAG, "function key := $functionKey")
-        if (enabled) functionKeyWatcher.start() else functionKeyWatcher.stop()
+        functionKeyWatcher.enabled = enabled
+        joypad.setRunning(functionKey.enabled || shoulderButtons.enabled)
+    }
+
+    override fun setShoulderButtons(enabled: Boolean, l1: String?, l2: String?, r1: String?, r2: String?) {
+        shoulderButtons = ShoulderConfig(
+            enabled,
+            KeyAction.parse(l1, KeyAction.NONE),
+            KeyAction.parse(l2, KeyAction.NONE),
+            KeyAction.parse(r1, KeyAction.NONE),
+            KeyAction.parse(r2, KeyAction.NONE),
+        )
+        Log.i(TAG, "shoulder buttons := $shoulderButtons")
+        joypad.setRunning(functionKey.enabled || shoulderButtons.enabled)
+        updateActiveButtons()
+        shoulderActions.execute { setBlockerEnabled(shoulderButtons.remapped.isNotEmpty()) }
+    }
+
+    override fun setButtonBlocker(newBlocker: IButtonBlocker?) = synchronized(buttonsLock) {
+        blocker = newBlocker
+        Log.i(TAG, "button blocker ${if (newBlocker != null) "connected" else "disconnected"}")
+        sendActiveButtons()
+    }
+
+    /** Turns flipx's accessibility service on or off, which shell may do without asking. */
+    private fun setBlockerEnabled(enable: Boolean) {
+        val current = runShell("/system/bin/settings", "get", "secure", AccessibilityList.KEY) ?: return
+        val list = AccessibilityList.change(current, enable) ?: return
+        val ok = if (list.isEmpty()) {
+            runShell("/system/bin/settings", "delete", "secure", AccessibilityList.KEY)
+        } else {
+            runShell("/system/bin/settings", "put", "secure", AccessibilityList.KEY, list)
+        }
+        Log.i(TAG, "accessibility services: $current -> $list ${if (ok != null) "ok" else "failed"}")
+    }
+
+    /** Call after anything that [ShoulderConfig.active] depends on has changed. */
+    private fun updateActiveButtons() = synchronized(buttonsLock) {
+        val active = shoulderButtons.active(currentlyOpen, frontApp, switchRules)
+        if (active == activeButtons) return@synchronized
+        activeButtons = active
+        Log.i(TAG, "remapped now: $active (front=$frontApp)")
+        sendActiveButtons()
+    }
+
+    private fun sendActiveButtons() {
+        try {
+            blocker?.block(ShoulderButton.mask(activeButtons))
+        } catch (e: RemoteException) {
+            // The app process died. Its accessibility service reconnects when Android restarts it.
+            blocker = null
+        }
+    }
+
+    /** Runs on the reader thread, which also carries the function key, so it hands off slow work. */
+    private fun onShoulderPress(button: ShoulderButton) {
+        if (button !in activeButtons) return
+        Log.i(TAG, "$button pressed in $frontApp")
+        val action = shoulderButtons.action(button)
+        shoulderActions.execute { runKeyAction(action) }
     }
 
     override fun setScreenTimeouts(enabled: Boolean, openMs: Int, closedMs: Int, originalMs: Int) {
@@ -153,7 +237,7 @@ class HingeUserService : IUserService.Stub {
     }
 
     private fun runKeyAction(action: KeyAction) {
-        Log.i(TAG, "function key action: ${action.encode()}")
+        Log.i(TAG, "button action: ${action.encode()}")
         when (action.type) {
             KeyAction.Type.NONE -> Unit
             KeyAction.Type.HOME -> goHome()
@@ -315,10 +399,15 @@ class HingeUserService : IUserService.Stub {
                     "-s", "wm_set_resumed_activity"
                 ).redirectErrorStream(true).start()
                 appWatcherProcess = proc
+                // After starting the log, so an app that opens meanwhile isn't missed.
+                onFrontApp(focusedAppPackage())
                 proc.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
                         // [user,package/.Activity,reason]
-                        RESUMED_PKG.find(line)?.let { onAppShown(it.groupValues[1]) }
+                        RESUMED_PKG.find(line)?.let {
+                            onFrontApp(it.groupValues[1])
+                            onAppShown(it.groupValues[1])
+                        }
                         if (watcherThread == null) break
                     }
                 }
@@ -328,6 +417,11 @@ class HingeUserService : IUserService.Stub {
             }
             if (watcherThread != null) Thread.sleep(2000)
         }
+    }
+
+    private fun onFrontApp(pkg: String?) {
+        frontApp = pkg
+        updateActiveButtons()
     }
 
     private fun onAppShown(pkg: String) = synchronized(lock) {
@@ -405,6 +499,7 @@ class HingeUserService : IUserService.Stub {
 
     /** Reacts to the hinge having moved to its new position. */
     private fun onFlip(source: String) {
+        updateActiveButtons()
         val isOpen = currentlyOpen
         val action = if (isOpen) ACTION_OPEN else ACTION_CLOSE
         lastEvent = "${System.currentTimeMillis()} $action ($source)"

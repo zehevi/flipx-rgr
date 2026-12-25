@@ -53,10 +53,17 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             pickLauncher(R.string.launcher_closed_title) { Prefs.setCloseLauncher(this, it) }
         }
         row(binding.rowOpenKey, R.string.key_short_label) {
-            pickKeyAction(R.string.key_short_open_title, SHORT_PRESS_ACTIONS) { c, a -> c.copy(shortOpen = a) }
+            pickKeyAction(R.string.key_short_open_title, PRESS_ACTIONS) { c, a -> c.copy(shortOpen = a) }
         }
         row(binding.rowClosedKey, R.string.key_short_label) {
-            pickKeyAction(R.string.key_short_closed_title, SHORT_PRESS_ACTIONS) { c, a -> c.copy(shortClosed = a) }
+            pickKeyAction(R.string.key_short_closed_title, PRESS_ACTIONS) { c, a -> c.copy(shortClosed = a) }
+        }
+        for ((button, row) in shoulderRows) {
+            row(row, shoulderLabel(button)) {
+                pickAction(shoulderLabel(button), PRESS_ACTIONS, R.string.key_action_normal) { action ->
+                    saveShoulderButtons { it.with(button, action) }
+                }
+            }
         }
         row(binding.rowLongKey, R.string.key_long_label) {
             pickKeyAction(R.string.key_long_label, LONG_PRESS_ACTIONS) { c, a -> c.copy(long = a) }
@@ -69,6 +76,20 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         }
         row(binding.rowStayApps, R.string.stay_apps_label) { pickStayApps() }
         binding.rowStayApps.value.text = "›"
+    }
+
+    private val shoulderRows by lazy {
+        listOf(
+            ShoulderButton.L1 to binding.rowL1, ShoulderButton.L2 to binding.rowL2,
+            ShoulderButton.R1 to binding.rowR1, ShoulderButton.R2 to binding.rowR2,
+        )
+    }
+
+    private fun shoulderLabel(button: ShoulderButton): Int = when (button) {
+        ShoulderButton.L1 -> R.string.l1_label
+        ShoulderButton.L2 -> R.string.l2_label
+        ShoulderButton.R1 -> R.string.r1_label
+        ShoulderButton.R2 -> R.string.r2_label
     }
 
     private fun setUpSwitches() {
@@ -87,6 +108,10 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             binding.swFunctionKey, R.string.key_label, R.string.key_note,
             Prefs.functionKey(this).enabled
         ) { on -> saveFunctionKey { it.copy(enabled = on) } }
+        switch(
+            binding.swShoulder, R.string.shoulder_label, R.string.shoulder_note,
+            Prefs.shoulderButtons(this).enabled
+        ) { on -> saveShoulderButtons { it.copy(enabled = on) } }
         switch(
             binding.swTimeout, R.string.timeout_feature_label, R.string.timeout_note,
             Prefs.screenTimeouts(this).enabled
@@ -122,6 +147,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private fun renderSettings() {
         val key = Prefs.functionKey(this)
+        val shoulder = Prefs.shoulderButtons(this)
         val timeouts = Prefs.screenTimeouts(this)
         binding.rowOpenLauncher.value.text = Launchers.labelFor(this, Prefs.openLauncher(this))
         binding.rowClosedLauncher.value.text = Launchers.labelFor(this, Prefs.closeLauncher(this))
@@ -131,9 +157,14 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         binding.rowOpenTimeout.value.text = TimeoutChoices.label(timeoutChoices, timeouts.openMs)
         binding.rowClosedTimeout.value.text = TimeoutChoices.label(timeoutChoices, timeouts.closedMs)
 
+        for ((button, row) in shoulderRows) {
+            row.value.text = actionText(shoulder.action(button), R.string.key_action_normal)
+            row.root.isVisible = shoulder.enabled
+        }
+
         for (r in listOf(binding.rowOpenKey, binding.rowClosedKey, binding.rowLongKey)) r.root.isVisible = key.enabled
         for (r in listOf(binding.rowOpenTimeout, binding.rowClosedTimeout)) r.root.isVisible = timeouts.enabled
-        binding.rowStayApps.root.isVisible = Prefs.switchRules(this).switchFromApps
+        binding.rowStayApps.root.isVisible = Prefs.switchRules(this).switchFromApps || shoulder.enabled
     }
 
     private fun renderStatus() {
@@ -177,6 +208,12 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
     private fun saveFunctionKey(change: (FunctionKeyConfig) -> FunctionKeyConfig) {
         Prefs.setFunctionKey(this, change(Prefs.functionKey(this)))
         ShizukuBridge.pushFunctionKey(this)
+        renderSettings()
+    }
+
+    private fun saveShoulderButtons(change: (ShoulderConfig) -> ShoulderConfig) {
+        Prefs.setShoulderButtons(this, change(Prefs.shoulderButtons(this)))
+        ShizukuBridge.pushShoulderButtons(this)
         renderSettings()
     }
 
@@ -232,12 +269,12 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             .show()
     }
 
-    private fun actionText(action: KeyAction): String =
+    private fun actionText(action: KeyAction, none: Int = R.string.key_action_none): String =
         if (action.type == KeyAction.Type.APP) Launchers.labelFor(this, action.pkg)
-        else getString(actionLabel(action.type))
+        else getString(actionLabel(action.type, none))
 
-    private fun actionLabel(type: KeyAction.Type): Int = when (type) {
-        KeyAction.Type.NONE -> R.string.key_action_none
+    private fun actionLabel(type: KeyAction.Type, none: Int): Int = when (type) {
+        KeyAction.Type.NONE -> none
         KeyAction.Type.HOME -> R.string.key_action_home
         KeyAction.Type.PLAY_PAUSE -> R.string.key_action_play_pause
         KeyAction.Type.STOP -> R.string.key_action_stop
@@ -250,13 +287,15 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         title: Int,
         types: List<KeyAction.Type>,
         set: (FunctionKeyConfig, KeyAction) -> FunctionKeyConfig,
-    ) {
+    ) = pickAction(title, types, R.string.key_action_none) { action -> saveFunctionKey { set(it, action) } }
+
+    private fun pickAction(title: Int, types: List<KeyAction.Type>, none: Int, save: (KeyAction) -> Unit) {
         AlertDialog.Builder(this)
             .setTitle(title)
-            .setItems(types.map { getString(actionLabel(it)) }.toTypedArray()) { _, which ->
+            .setItems(types.map { getString(actionLabel(it, none)) }.toTypedArray()) { _, which ->
                 val type = types[which]
-                if (type == KeyAction.Type.APP) pickApp { pkg -> saveFunctionKey { set(it, KeyAction(type, pkg)) } }
-                else saveFunctionKey { set(it, KeyAction(type)) }
+                if (type == KeyAction.Type.APP) pickApp { pkg -> save(KeyAction(type, pkg)) }
+                else save(KeyAction(type))
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -312,7 +351,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
     companion object {
         private const val CONNECT_GRACE_MS = 3000L
 
-        private val SHORT_PRESS_ACTIONS = listOf(
+        private val PRESS_ACTIONS = listOf(
             KeyAction.Type.APP, KeyAction.Type.PLAY_PAUSE, KeyAction.Type.STOP,
             KeyAction.Type.NEXT, KeyAction.Type.PREVIOUS, KeyAction.Type.HOME, KeyAction.Type.NONE,
         )

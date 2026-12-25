@@ -70,7 +70,7 @@ The open rotation matches the device's physical pivoted orientation when the hin
 
 By default a flip only switches when you're already on one of your launchers. Turn on **Leave apps when flipping** and a flip will also leave whatever app you're in.
 
-Tap **Apps to stay in** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
+Tap **Games and apps to leave alone** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
 
 ### 7. (Optional) Use the function key
 
@@ -81,11 +81,20 @@ Turn on **Use the function key** under **Features**, then choose what it does:
 
 Without this setting, a long press makes Android replace flipx as your default home with a stock launcher. With it on, flipx takes the role straight back; you may see that launcher for a moment.
 
-### 8. (Optional) Set the screen timeout by hinge state
+### 8. (Optional) Remap L1, L2, R1 and R2 while closed
+
+Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for each button under **When closed**: the same choices as a short press of the function key. It starts with L1 as previous track and R1 as next track. **Normal button** leaves a button as it is.
+
+- With the hinge open, all four are always normal buttons.
+- They also stay normal in anything on the **Games and apps to leave alone** list. Common emulators are already on it; add Android games you play with the hinge closed.
+- They only work while the screen is on, because the device switches its gamepad off with the screen.
+- Apps don't see the press of a remapped button. To hide it from them, flipx turns on its own accessibility service, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on. Turning the option off turns the service off too.
+
+### 9. (Optional) Set the screen timeout by hinge state
 
 Turn on **Set the screen timeout** under **Features** and pick a timeout under **When open** and **When closed**, for example 15 seconds closed and 10 minutes open. The choices are the ones Android's own display settings offer. Every flip then changes Android's screen timeout; turning the option off puts back the timeout you had before.
 
-### 9. (Important) Turn off other "launcher mode" toggles
+### 10. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. flipx needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 

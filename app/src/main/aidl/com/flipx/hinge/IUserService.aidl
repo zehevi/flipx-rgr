@@ -1,5 +1,7 @@
 package com.flipx.hinge;
 
+import com.flipx.hinge.IButtonBlocker;
+
 interface IUserService {
     void destroy() = 16777114;
     void startWatch() = 1;
@@ -27,4 +29,10 @@ interface IUserService {
 
     /** Screen timeout per hinge position. Turning it off puts originalMs back. See ScreenTimeouts. */
     void setScreenTimeouts(boolean enabled, int openMs, int closedMs, int originalMs) = 12;
+
+    /** Shoulder button actions while the hinge is closed, each encoded by KeyAction. */
+    void setShoulderButtons(boolean enabled, String l1, String l2, String r1, String r2) = 13;
+
+    /** The app's running accessibility service, or null. It hides remapped buttons from apps. */
+    void setButtonBlocker(IButtonBlocker blocker) = 14;
 }

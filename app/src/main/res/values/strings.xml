@@ -60,6 +60,15 @@
     <string name="key_action_previous">Previous track</string>
     <string name="key_action_app">Open an app…</string>
 
+    <string name="l1_label">L1 button</string>
+    <string name="l2_label">L2 button</string>
+    <string name="r1_label">R1 button</string>
+    <string name="r2_label">R2 button</string>
+    <string name="shoulder_label">Remap L1, L2, R1 and R2</string>
+    <string name="shoulder_note">While closed and the screen is on. Games keep the normal buttons</string>
+    <string name="blocker_description">Keeps apps from also reacting to the shoulder buttons you remapped in flipx. It can\'t see what is on your screen. flipx turns this on and off by itself, with “Remap L1, L2, R1 and R2”.</string>
+    <string name="key_action_normal">Normal button</string>
+
     <string name="timeout_label">Screen timeout</string>
     <string name="timeout_open_title">Screen timeout when open</string>
     <string name="timeout_closed_title">Screen timeout when closed</string>
@@ -68,7 +77,7 @@
 
     <string name="leave_apps_label">Leave apps when flipping</string>
     <string name="leave_apps_note">When off, a flip only switches between launchers</string>
-    <string name="stay_apps_label">Apps to stay in</string>
+    <string name="stay_apps_label">Games and apps to leave alone</string>
 
     <string name="rotation_label">Lock rotation to the hinge</string>
     <string name="rotation_note">Keeps apps from rotating on their own</string>

@@ -20,13 +20,7 @@ class FunctionKeyWatcher(private val host: Host) {
         fun onLongPress()
     }
 
-    /** One run of the reader thread. A new one per start, so a stopped run can't revive. */
-    private class Run {
-        @Volatile var active = true
-        @Volatile var process: Process? = null
-    }
-
-    private var run: Run? = null
+    @Volatile var enabled = false
 
     // Everything below is only touched on this single thread, in key order.
     private val keys = Executors.newSingleThreadScheduledExecutor { r ->
@@ -37,45 +31,13 @@ class FunctionKeyWatcher(private val host: Host) {
     private var wasHome = false
     private var longDone = false
 
-    @Synchronized fun start() {
-        if (run != null) return
-        val r = Run()
-        run = r
-        Thread({ read(r) }, "flipx-function-key-reader").apply { isDaemon = true }.start()
-        Log.i(TAG, "function key watcher started")
-    }
-
-    @Synchronized fun stop() {
-        val r = run ?: return
-        run = null
-        r.active = false
-        r.process?.destroy()
-        Log.i(TAG, "function key watcher stopped")
-    }
-
-    private fun read(r: Run) {
-        while (r.active) {
-            try {
-                val proc = ProcessBuilder("/system/bin/getevent", EVENT_DEVICE)
-                    .redirectErrorStream(true).start()
-                r.process = proc
-                if (!r.active) proc.destroy()
-                proc.inputStream.bufferedReader().useLines { lines ->
-                    for (line in lines) {
-                        // The sticks share this device, so discard other events cheaply.
-                        if (!line.startsWith(F10_PREFIX)) continue
-                        val at = System.nanoTime()
-                        when (line.substring(F10_PREFIX.length).trim().toLongOrNull(16)) {
-                            1L -> keys.execute { guarded { onDown(at) } }
-                            0L -> keys.execute { guarded { onUp(at) } }
-                        }
-                    }
-                }
-                proc.waitFor()
-            } catch (e: Exception) {
-                if (r.active) Log.w(TAG, "function key iter failed: ${e.message}")
-            }
-            if (r.active) Thread.sleep(2000)
+    /** Takes every line from [JoypadReader]. */
+    fun onLine(line: String) {
+        if (!enabled || !line.startsWith(F10_PREFIX)) return
+        val at = System.nanoTime()
+        when (line.substring(F10_PREFIX.length).trim().toLongOrNull(16)) {
+            1L -> keys.execute { guarded { onDown(at) } }
+            0L -> keys.execute { guarded { onUp(at) } }
         }
     }
 
@@ -136,7 +98,6 @@ class FunctionKeyWatcher(private val host: Host) {
 
     private companion object {
         const val TAG = "FlipxHinge"
-        const val EVENT_DEVICE = "/dev/input/event3" // "retrogame_joypad"
         const val F10_PREFIX = "0001 0044 "          // EV_KEY KEY_F10
         const val OEM_MAYBE_MS = 300L
         const val LONG_PRESS_MS = 600L

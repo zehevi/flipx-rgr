@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 27
+    private const val SERVICE_VERSION = 29
 
     @Volatile var service: IUserService? = null
         private set
@@ -50,6 +50,8 @@ object ShizukuBridge {
                     }.onFailure { Log.w(TAG, "setLaunchers err: ${it.message}") }
                     pushSwitchRules(ctx)
                     pushFunctionKey(ctx)
+                    pushShoulderButtons(ctx)
+                    pushButtonBlocker()
                     pushScreenTimeouts(ctx)
                     // Reapply the orientation-lock preference — wm flag resets across reboots
                     runCatching {
@@ -65,6 +67,8 @@ object ShizukuBridge {
         override fun onServiceDisconnected(name: ComponentName?) {
             service = null
             Log.i(TAG, "UserService disconnected")
+            // Nobody is left to run the actions, so give the buttons back to the apps.
+            runCatching { ButtonBlocker.current?.binder?.block(0) }
             listener?.onDisconnected()
         }
     }
@@ -140,6 +144,22 @@ object ShizukuBridge {
         runCatching {
             svc.setFunctionKey(c.enabled, c.shortOpen.encode(), c.shortClosed.encode(), c.long.encode())
         }.onFailure { Log.w(TAG, "setFunctionKey err: ${it.message}") }
+    }
+
+    /** Push the shoulder button actions to the running daemon. */
+    fun pushShoulderButtons(ctx: Context) {
+        val svc = service ?: return
+        val c = Prefs.shoulderButtons(ctx)
+        runCatching {
+            svc.setShoulderButtons(c.enabled, c.l1.encode(), c.l2.encode(), c.r1.encode(), c.r2.encode())
+        }.onFailure { Log.w(TAG, "setShoulderButtons err: ${it.message}") }
+    }
+
+    /** Give the daemon the running accessibility service, or null if there is none. */
+    fun pushButtonBlocker() {
+        val svc = service ?: return
+        runCatching { svc.setButtonBlocker(ButtonBlocker.current?.binder) }
+            .onFailure { Log.w(TAG, "setButtonBlocker err: ${it.message}") }
     }
 
     /** Push the screen timeouts to the running daemon, which applies them. */

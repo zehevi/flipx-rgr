@@ -15,6 +15,8 @@ object Prefs {
     private const val KEY_FN_SHORT_OPEN = "fn_short_open"
     private const val KEY_FN_SHORT_CLOSED = "fn_short_closed"
     private const val KEY_FN_LONG = "fn_long"
+    private const val KEY_SHOULDER_ENABLED = "shoulder_enabled"
+    private const val KEY_SHOULDER_PREFIX = "shoulder_" // + l1, l2, r1, r2
     private const val KEY_TIMEOUT_ENABLED = "timeout_enabled"
     private const val KEY_TIMEOUT_OPEN = "timeout_open"
     private const val KEY_TIMEOUT_CLOSED = "timeout_closed"
@@ -78,6 +80,22 @@ object Prefs {
             .putString(KEY_FN_LONG, config.long.encode())
             .apply()
     }
+
+    fun shoulderButtons(ctx: Context): ShoulderConfig = prefs(ctx).let { p ->
+        val defaults = ShoulderConfig(enabled = p.getBoolean(KEY_SHOULDER_ENABLED, false))
+        ShoulderButton.values().fold(defaults) { config, b ->
+            config.with(b, KeyAction.parse(p.getString(shoulderKey(b), null), config.action(b)))
+        }
+    }
+
+    fun setShoulderButtons(ctx: Context, config: ShoulderConfig) {
+        prefs(ctx).edit().apply {
+            putBoolean(KEY_SHOULDER_ENABLED, config.enabled)
+            for (b in ShoulderButton.values()) putString(shoulderKey(b), config.action(b).encode())
+        }.apply()
+    }
+
+    private fun shoulderKey(button: ShoulderButton) = KEY_SHOULDER_PREFIX + button.name.lowercase()
 
     fun screenTimeouts(ctx: Context): ScreenTimeouts = prefs(ctx).let { p ->
         ScreenTimeouts(
