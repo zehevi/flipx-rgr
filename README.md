@@ -72,7 +72,16 @@ By default a flip only switches when you're already on one of your launchers. Tu
 
 Tap **Choose apps to stay in** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
 
-### 7. (Important) Turn off other "launcher mode" toggles
+### 7. (Optional) Use the function key
+
+Turn on **Use the function key** and choose what it does:
+
+- **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, or go to your launcher.
+- **Long press**: open an app, or go to your launcher.
+
+Without this setting, a long press makes Android replace flipx as your default home with a stock launcher. With it on, flipx takes the role straight back; you may see that launcher for a moment.
+
+### 8. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. flipx needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 

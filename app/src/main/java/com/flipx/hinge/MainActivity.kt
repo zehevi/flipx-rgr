@@ -51,6 +51,85 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             binding.btnStayApps.isEnabled = isChecked
         }
         binding.btnStayApps.setOnClickListener { pickStayApps() }
+
+        setUpFunctionKey()
+    }
+
+    private fun setUpFunctionKey() {
+        binding.swFunctionKey.isChecked = Prefs.functionKey(this).enabled
+        binding.swFunctionKey.setOnCheckedChangeListener { _, isChecked ->
+            saveFunctionKey { it.copy(enabled = isChecked) }
+        }
+        binding.txtKeyShortOpen.setOnClickListener {
+            pickKeyAction(R.string.key_short_open_label, SHORT_PRESS_ACTIONS) { c, a -> c.copy(shortOpen = a) }
+        }
+        binding.txtKeyShortClosed.setOnClickListener {
+            pickKeyAction(R.string.key_short_closed_label, SHORT_PRESS_ACTIONS) { c, a -> c.copy(shortClosed = a) }
+        }
+        binding.txtKeyLong.setOnClickListener {
+            pickKeyAction(R.string.key_long_label, LONG_PRESS_ACTIONS) { c, a -> c.copy(long = a) }
+        }
+        renderFunctionKey()
+    }
+
+    private fun saveFunctionKey(change: (FunctionKeyConfig) -> FunctionKeyConfig) {
+        Prefs.setFunctionKey(this, change(Prefs.functionKey(this)))
+        ShizukuBridge.pushFunctionKey(this)
+        renderFunctionKey()
+    }
+
+    private fun renderFunctionKey() {
+        val c = Prefs.functionKey(this)
+        for ((view, action) in listOf(
+            binding.txtKeyShortOpen to c.shortOpen,
+            binding.txtKeyShortClosed to c.shortClosed,
+            binding.txtKeyLong to c.long,
+        )) {
+            view.text = if (action.type == KeyAction.Type.APP) Launchers.labelFor(this, action.pkg)
+                else getString(actionLabel(action.type))
+            view.isEnabled = c.enabled
+            view.alpha = if (c.enabled) 1f else 0.4f
+        }
+    }
+
+    private fun actionLabel(type: KeyAction.Type): Int = when (type) {
+        KeyAction.Type.NONE -> R.string.key_action_none
+        KeyAction.Type.HOME -> R.string.key_action_home
+        KeyAction.Type.PLAY_PAUSE -> R.string.key_action_play_pause
+        KeyAction.Type.STOP -> R.string.key_action_stop
+        KeyAction.Type.NEXT -> R.string.key_action_next
+        KeyAction.Type.PREVIOUS -> R.string.key_action_previous
+        KeyAction.Type.APP -> R.string.key_action_app
+    }
+
+    private fun pickKeyAction(
+        title: Int,
+        types: List<KeyAction.Type>,
+        set: (FunctionKeyConfig, KeyAction) -> FunctionKeyConfig,
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(types.map { getString(actionLabel(it)) }.toTypedArray()) { _, which ->
+                val type = types[which]
+                if (type == KeyAction.Type.APP) pickApp { pkg -> saveFunctionKey { set(it, KeyAction(type, pkg)) } }
+                else saveFunctionKey { set(it, KeyAction(type)) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun pickApp(onPicked: (String) -> Unit) {
+        Thread {
+            val apps = Launchers.listLaunchableApps(this)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.key_app_title)
+                    .setItems(apps.map { it.label }.toTypedArray()) { _, which -> onPicked(apps[which].pkg) }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }.start()
     }
 
     private fun saveSwitchRules(rules: SwitchRules) {
@@ -258,5 +337,11 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     companion object {
         private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
+
+        private val SHORT_PRESS_ACTIONS = listOf(
+            KeyAction.Type.APP, KeyAction.Type.PLAY_PAUSE, KeyAction.Type.STOP,
+            KeyAction.Type.NEXT, KeyAction.Type.PREVIOUS, KeyAction.Type.HOME, KeyAction.Type.NONE,
+        )
+        private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOME)
     }
 }

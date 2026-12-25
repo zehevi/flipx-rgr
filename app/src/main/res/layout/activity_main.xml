@@ -147,6 +147,84 @@
             android:text="@string/btn_stay_apps"
             android:layout_marginBottom="24dp" />
 
+        <!-- Function key -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_header"
+            android:textSize="12sp"
+            android:textAllCaps="true"
+            android:textStyle="bold"
+            android:alpha="0.6"
+            android:layout_marginBottom="8dp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swFunctionKey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_label"
+            android:textSize="15sp"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_short_open_label"
+            android:textSize="14sp"
+            android:layout_marginBottom="2dp" />
+        <TextView
+            android:id="@+id/txtKeyShortOpen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="12dp"
+            android:textSize="15sp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_short_closed_label"
+            android:textSize="14sp"
+            android:layout_marginBottom="2dp" />
+        <TextView
+            android:id="@+id/txtKeyShortClosed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="12dp"
+            android:textSize="15sp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_long_label"
+            android:textSize="14sp"
+            android:layout_marginBottom="2dp" />
+        <TextView
+            android:id="@+id/txtKeyLong"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="12dp"
+            android:textSize="15sp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_note"
+            android:textSize="12sp"
+            android:alpha="0.7"
+            android:layout_marginBottom="24dp" />
+
         <!-- Default home -->
         <TextView
             android:layout_width="match_parent"

@@ -11,6 +11,10 @@ object Prefs {
     private const val KEY_SWITCH_FROM_APPS = "switch_from_apps"
     private const val KEY_STAY_PKGS = "stay_pkgs"
     private const val KEY_LEAVE_PKGS = "leave_pkgs"
+    private const val KEY_FN_ENABLED = "fn_enabled"
+    private const val KEY_FN_SHORT_OPEN = "fn_short_open"
+    private const val KEY_FN_SHORT_CLOSED = "fn_short_closed"
+    private const val KEY_FN_LONG = "fn_long"
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -51,6 +55,24 @@ object Prefs {
             stay = p.getStringSet(KEY_STAY_PKGS, null).orEmpty().toSet(),
             leave = p.getStringSet(KEY_LEAVE_PKGS, null).orEmpty().toSet(),
         )
+    }
+
+    fun functionKey(ctx: Context): FunctionKeyConfig = prefs(ctx).let { p ->
+        FunctionKeyConfig(
+            enabled = p.getBoolean(KEY_FN_ENABLED, false),
+            shortOpen = KeyAction.parse(p.getString(KEY_FN_SHORT_OPEN, null), KeyAction.NONE),
+            shortClosed = KeyAction.parse(p.getString(KEY_FN_SHORT_CLOSED, null), KeyAction.NONE),
+            long = KeyAction.parse(p.getString(KEY_FN_LONG, null), KeyAction.HOME),
+        )
+    }
+
+    fun setFunctionKey(ctx: Context, config: FunctionKeyConfig) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_FN_ENABLED, config.enabled)
+            .putString(KEY_FN_SHORT_OPEN, config.shortOpen.encode())
+            .putString(KEY_FN_SHORT_CLOSED, config.shortClosed.encode())
+            .putString(KEY_FN_LONG, config.long.encode())
+            .apply()
     }
 
     fun setSwitchRules(ctx: Context, rules: SwitchRules) {

@@ -21,4 +21,7 @@ interface IUserService {
 
     /** Whether a flip also leaves ordinary apps, plus the user's per-app exceptions. See SwitchRules. */
     void setSwitchRules(boolean switchFromApps, in List<String> stay, in List<String> leave) = 10;
+
+    /** Function key actions, each encoded by KeyAction. */
+    void setFunctionKey(boolean enabled, String shortOpen, String shortClosed, String longPress) = 11;
 }

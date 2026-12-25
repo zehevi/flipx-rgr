@@ -30,6 +30,16 @@ class HingeUserService : IUserService.Stub {
     private val lock = Any()
     private val owedSwitch = OwedSwitch()
 
+    @Volatile private var functionKey = FunctionKeyConfig()
+    private val functionKeyWatcher = FunctionKeyWatcher(object : FunctionKeyWatcher.Host {
+        override fun isFlipxHome() = currentHomeHolder() == FLIPX_PKG
+        override fun reclaimHome() {
+            Log.i(TAG, "reclaimed home role: ${setHomeHolder(FLIPX_PKG)}")
+        }
+        override fun onShortPress() = runKeyAction(functionKey.short(currentlyOpen))
+        override fun onLongPress() = runKeyAction(functionKey.long)
+    })
+
     override fun destroy() {
         stopWatch()
         // Shizuku expects this; otherwise every update leaves an idle daemon behind.
@@ -66,6 +76,7 @@ class HingeUserService : IUserService.Stub {
         watcherProcess = null
         appWatcherProcess?.destroy()
         appWatcherProcess = null
+        functionKeyWatcher.stop()
         watcherThread = null
         Log.i(TAG, "watcher stopped")
     }
@@ -109,6 +120,54 @@ class HingeUserService : IUserService.Stub {
     override fun setSwitchRules(switchFromApps: Boolean, stay: List<String>?, leave: List<String>?) {
         switchRules = SwitchRules(switchFromApps, stay.orEmpty().toSet(), leave.orEmpty().toSet())
         Log.i(TAG, "switch rules := $switchRules")
+    }
+
+    override fun setFunctionKey(enabled: Boolean, shortOpen: String?, shortClosed: String?, longPress: String?) {
+        functionKey = FunctionKeyConfig(
+            enabled,
+            KeyAction.parse(shortOpen, KeyAction.NONE),
+            KeyAction.parse(shortClosed, KeyAction.NONE),
+            KeyAction.parse(longPress, KeyAction.HOME),
+        )
+        Log.i(TAG, "function key := $functionKey")
+        if (enabled) functionKeyWatcher.start() else functionKeyWatcher.stop()
+    }
+
+    private fun runKeyAction(action: KeyAction) {
+        Log.i(TAG, "function key action: ${action.encode()}")
+        when (action.type) {
+            KeyAction.Type.NONE -> Unit
+            KeyAction.Type.HOME -> goHome()
+            KeyAction.Type.APP -> launchApp(action.pkg)
+            KeyAction.Type.STOP -> {
+                mediaKey("STOP")
+                mediaKey("PAUSE") // some players ignore STOP
+            }
+            KeyAction.Type.PLAY_PAUSE -> mediaKey("PLAY_PAUSE")
+            KeyAction.Type.NEXT -> mediaKey("NEXT")
+            KeyAction.Type.PREVIOUS -> mediaKey("PREVIOUS")
+        }
+    }
+
+    /** Not "cmd media_session dispatch": on Android 12 it throws "packageName may not be empty". */
+    private fun mediaKey(name: String) {
+        runShell("/system/bin/input", "keyevent", "KEYCODE_MEDIA_$name")
+    }
+
+    /** Opens an app the way a launcher icon does, so a running app resumes where it was. */
+    private fun launchApp(pkg: String) {
+        val component = resolveActivity("android.intent.category.LAUNCHER", pkg)
+        if (component == null) {
+            Log.w(TAG, "can't open $pkg: no launcher activity")
+            return
+        }
+        runShell(
+            "/system/bin/am", "start",
+            "-a", "android.intent.action.MAIN",
+            "-c", "android.intent.category.LAUNCHER",
+            "-f", "0x10200000", // NEW_TASK | RESET_TASK_IF_NEEDED
+            "-n", component
+        )
     }
 
     /** The "package/activity" that handles MAIN + [category], optionally within [pkg]. */

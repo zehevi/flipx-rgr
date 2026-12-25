@@ -33,6 +33,21 @@
     <string name="btn_stay_apps">Choose apps to stay in</string>
     <string name="stay_apps_title">Stay in these apps</string>
 
+    <string name="key_header">Function key</string>
+    <string name="key_label">Use the function key</string>
+    <string name="key_short_open_label">Short press, hinge open</string>
+    <string name="key_short_closed_label">Short press, hinge closed</string>
+    <string name="key_long_label">Long press</string>
+    <string name="key_note">A long press normally replaces your default home with a stock launcher. When this is on, flipx takes the home role back, so that launcher may flash up briefly.</string>
+    <string name="key_app_title">Choose app</string>
+    <string name="key_action_none">Do nothing</string>
+    <string name="key_action_home">Go to your launcher</string>
+    <string name="key_action_play_pause">Play / pause</string>
+    <string name="key_action_stop">Stop music</string>
+    <string name="key_action_next">Next track</string>
+    <string name="key_action_previous">Previous track</string>
+    <string name="key_action_app">Open an app…</string>
+
     <string name="rotation_header">Rotation</string>
     <string name="rotation_label">Lock orientation to hinge state</string>
     <string name="rotation_note">When on: closing the hinge locks landscape; opening the hinge locks 90° counter-clockwise of that. Both directions stay locked so routed apps don\'t auto-rotate. When off, flipx never touches rotation.</string>
