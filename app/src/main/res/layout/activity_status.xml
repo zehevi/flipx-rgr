@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingVertical="8dp">
+
+        <include
+            android:id="@+id/problem"
+            layout="@layout/setup_problem" />
+
+        <TextView
+            style="@style/SectionHeader"
+            android:text="@string/status_header" />
+
+        <TextView
+            android:id="@+id/txtInstalled"
+            style="@style/StatusLine" />
+
+        <TextView
+            android:id="@+id/txtRunning"
+            style="@style/StatusLine" />
+
+        <TextView
+            android:id="@+id/txtPermission"
+            style="@style/StatusLine" />
+
+        <TextView
+            android:id="@+id/txtWatcher"
+            style="@style/StatusLine" />
+
+        <TextView
+            android:id="@+id/txtHome"
+            style="@style/StatusLine" />
+
+        <TextView
+            android:id="@+id/txtHinge"
+            style="@style/StatusLine" />
+
+        <TextView
+            android:id="@+id/txtLast"
+            style="@style/StatusLine" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="24dp"
+            android:layout_marginTop="16dp"
+            android:alpha="0.7"
+            android:text="@string/home_role_note"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnSetUpShizuku"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="24dp"
+            android:layout_marginTop="16dp"
+            android:text="@string/btn_set_up_shizuku" />
+
+        <Button
+            android:id="@+id/btnOpenShizuku"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="24dp"
+            android:layout_marginTop="16dp"
+            android:text="@string/btn_open_shizuku" />
+
+        <Button
+            android:id="@+id/btnStop"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="24dp"
+            android:text="@string/btn_stop" />
+    </LinearLayout>
+</ScrollView>

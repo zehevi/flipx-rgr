@@ -1,0 +1,77 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+flipx is a single-module Android app (Kotlin, package `com.flipx.hinge`) for the Anbernic RG Rotate (Android 12, Unisoc T618, non-rooted). It holds the HOME role and routes the home button to one of two launchers depending on whether the hinge is open or closed. Privileged work runs as the `shell` uid through [Shizuku](https://shizuku.rikka.app).
+
+## Commands
+
+Needs JDK 17 (`JAVA_HOME`) and the Android SDK (`ANDROID_HOME`, compileSdk 34). The wrapper downloads Gradle 8.7.
+
+```
+./gradlew assembleDebug
+./gradlew assembleRelease
+./gradlew lint
+./gradlew testReleaseUnitTest
+./gradlew testReleaseUnitTest --tests "com.flipx.hinge.SwitchRulesTest.featureOff_staysInEveryApp"
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb logcat -s FlipxHinge        # every component logs under this one tag
+```
+
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+
+Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
+
+## Architecture
+
+The code runs in two processes with different uids, and most of the design follows from that:
+
+- **App process** (normal uid): `MainActivity` (settings, grouped by hinge position), `StatusActivity` (setup details), `SetupStep` (what's missing and how to fix it, shared by both), `ShizukuSetupActivity` (installs and sets up Shizuku-Next), `HomeRouterActivity` (the HOME activity), `ButtonBlocker` (accessibility service), `HingeReceiver`, `BootReceiver`, `ShizukuBridge` (binds the daemon), `Prefs`.
+- **Daemon** (`HingeUserService`, shell uid): a Shizuku UserService with `daemon(true)`, so it outlives the app process. It cannot read `Prefs`; its configuration lives in in-memory fields that the app pushes over AIDL (`IUserService.aidl`). It does its work by spawning shell tools (`getevent`, `am`, `wm`, `cmd role`, `dumpsys`).
+
+Flow on a hinge flip:
+
+1. The daemon parses raw hex `getevent` output from `/dev/input/event2`. `KEY_F12` down = closed, `KEY_F12` up = open, `KEY_F9` down = open from sleep. `HingeKeys` drops the events that sleeping produces (see Device findings).
+2. `writeState` sends an explicit `am broadcast` to `HingeReceiver`, which saves the state in `Prefs`. It is a receiver, not a service, because Android 12 blocks shell from starting services in background apps.
+3. The daemon applies the rotation lock if enabled, then sends an implicit `flipx.HINGE_OPEN` / `flipx.HINGE_CLOSE` broadcast for external automation apps such as MacroDroid.
+4. `maybeAutoSwitch` fires a HOME intent if `SwitchRules` allows it: always from flipx or a configured launcher, and from other apps only when the user has enabled that and the app isn't marked "stay". Known emulators are "stay" by default; `Prefs` stores only the user's changes to those defaults.
+5. `HomeRouterActivity` reads the state from `Prefs`, launches the target and finishes. A normal home press enters here.
+6. If step 4 stayed in the app, the switch is owed (`OwedSwitch`). Launchers run as ordinary tasks, so leaving that app with Back reveals the old launcher with no HOME intent. The daemon follows `wm_set_resumed_activity` in the events log and fires HOME when the wrong launcher appears.
+
+`writeState` waits for its broadcast to finish and must stay ahead of `maybeAutoSwitch`; otherwise the router reads the previous hinge state. It uses the foreground broadcast queue, because at boot the background one is blocked for about 10 seconds.
+
+After a boot the first launcher is chosen before the daemon runs, from the state saved in `Prefs`. When the daemon starts it reads the real position and treats the switch as owed, which corrects a wrong launcher.
+
+Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): the OEM key handler can't be blocked. A short press is free to use, but holding it ~400 ms makes the OEM give the HOME role to a stock launcher and open it. For a long press the daemon waits for that, takes the role back with `cmd role add-role-holder`, then runs the user's action.
+
+Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3` to both this and the function key. The daemon keeps `activeButtons`, the buttons remapped at this moment (hinge closed, and the app in front isn't one that `SwitchRules.staysIn`), and runs an action only for those. It sends the same set to `ButtonBlocker`, an accessibility service in the app process that hides those presses from the app in front. The daemon turns that service on and off by editing `enabled_accessibility_services`. Without the service the actions still run, but the app gets the press too.
+
+## Rules when changing code
+
+- **Bump `SERVICE_VERSION` in `ShizukuBridge.kt` on every change to `HingeUserService` or the AIDL.** Otherwise Shizuku keeps running the old daemon after the new APK is installed, and the change appears to do nothing.
+- `ButtonBlocker` must request the key filter only while it blocks something. The filter sends every key press through flipx's main thread (about 2 ms), and games must not pay for that. Android also drops input in progress whenever the filter goes on or off, so don't toggle it needlessly.
+- **A new daemon setting needs three pieces:** a `Prefs` entry, an AIDL setter, and calls to that setter both when the user changes it and in `ShizukuBridge.onServiceConnected`, which resyncs a fresh daemon.
+- Don't send the app a broadcast and wait for it (`writeState`) inside an AIDL call. The app calls from its main thread, which also has to run the receiver.
+- AIDL methods have explicit transaction ids. Give new methods a new id, and leave `destroy() = 16777114` alone, since Shizuku reserves it.
+- `ShizukuDownload` only accepts an APK signed with Shizuku-Next's certificate, which is pinned in the code. Shizuku gets shell access, so never loosen that check.
+- `ShizukuSettingsFile` follows the format of `SettingsBackup` in Shizuku-Next's source. Restoring a file there replaces all settings, so only offer it for installs that flipx started. To check a change safely, load the file in Shizuku and cancel at the confirmation, which shows how many settings it read.
+- Releases bump `versionCode` and `versionName` in `app/build.gradle.kts`, then push a matching tag (`v0.8`) on `main`. `.github/workflows/release.yml` builds and publishes it, signed with the key in the `DEBUG_KEYSTORE_BASE64` secret.
+- The release notes are the version's section in `CHANGELOG.md` (`## 0.8`). It is written for users: features and bug fixes they would notice, in plain words. Leave out internal work such as CI, refactoring, tests and docs. Keep each bullet on one line, because GitHub shows line breaks in release notes.
+- The app is shown to users as "Flipx-rgr". Code, comments and the package keep the name flipx; changing the package would lose every user's settings.
+- `FlipxApp` reconnects to the daemon on every process start, but binding is asynchronous, so `ShizukuBridge.service` is still null for the first home press in a new process. Keep the `startActivity` fallback in `HomeRouterActivity` working.
+- Only the UI (`MainActivity`, `SetupStep`) may call `tryBindOrRequest`, which can show the permission prompt. Background code uses `bindIfPermitted`.
+- `onServiceConnected` re-sends every setting on each reconnect, so daemon setters must be harmless when repeated.
+
+## Device findings (already investigated)
+
+- **Read the foreground app from `dumpsys window displays`, never plain `dumpsys window`.** The plain dump starts with a snapshot of the last ANR, kept for two hours, whose stale focus lines match first and make auto-switch fire inside other apps.
+- **A `KEY_F12` release while the screen is off is not an opening.** Linux releases held keys on every suspend, so a closed hinge "opens" on suspend and "closes" on resume. That release often aborts the suspend, and then the key stays released while the hinge is closed: a later real opening sends no event, and `getevent -p` reads "open". `HingeUserService.watchSensor` covers that case by watching the `GPIO KEY HALL` count in `/proc/interrupts`. The true position is in `/sys/devices/platform/gpio-keys/hall_status`, but shell can't read it.
+- **The system setting `default_orientation` overrides `wm user-rotation`** (2 = landscape, 3 = portrait, for every app). The OEM updates it only on hinge key events, so when the key is stuck it goes stale and an opened device stays in landscape. `OemRotation` corrects it on each flip while the rotation lock is on.
+- Shell can read `/dev/input/event*` but not write to them (`sendevent` is denied). To simulate buttons, register a virtual pad with `/system/bin/uinput`; the daemon doesn't see it, but apps and `ButtonBlocker` do.
+- The OEM switches the whole gamepad off while the screen is off (`singleadc-joypad/enable`, not writable by shell), so neither the function key nor the shoulder buttons can work then.
+- **Launch targets through their LAUNCHER intent, not HOME.** ES-DE's HOME activity reloads on every launch, while its LAUNCHER activity stays warm. HOME is only the fallback for launchers with no LAUNCHER entry.
+- **ES-DE's 648×720 letterbox cannot be fixed without root.** `wm set-ignore-orientation-request`, `policy_control immersive.full`, `am compat` overrides and alternative intent routing were all tried and have no effect on this build.
+- Shell commands that are broken or missing on this Android 12 build: `cmd media_session dispatch` (use `input keyevent KEYCODE_MEDIA_*`) and `cmd role get-role-holders` (use `cmd package resolve-activity` for HOME).
+- The daemon isn't a normal app process, so some Android services aren't set up in it. `MediaSessionManager` crashes there until `MediaJump.initMediaServices` has run. Create such services lazily: an exception in the `HingeUserService` constructor means no daemon at all.
+- The event device, key codes and rotation values (closed = 1, open = 0) are hard-coded for this device on purpose. `hinge-findings.md` has the reverse-engineering trail. Linux `KEY_F9` (scancode 67) appears as Android `KEYCODE_F8` in logs.
+- With the rotation toggle on, both hinge directions are locked. The doc comments in `IUserService.aidl` (open = free rotation) and `Prefs.kt` (open = portrait) describe older versions; `HingeUserService.applyRotation` is correct.

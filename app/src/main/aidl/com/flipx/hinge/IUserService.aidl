@@ -1,5 +1,7 @@
 package com.flipx.hinge;
 
+import com.flipx.hinge.IButtonBlocker;
+
 interface IUserService {
     void destroy() = 16777114;
     void startWatch() = 1;
@@ -18,4 +20,22 @@ interface IUserService {
     void setOrientationLock(boolean enabled) = 8;
 
     boolean launchComponent(String componentName) = 9;
+
+    /** Whether a flip also leaves ordinary apps, plus the user's per-app exceptions. See SwitchRules. */
+    void setSwitchRules(boolean switchFromApps, in List<String> stay, in List<String> leave) = 10;
+
+    /** Function key actions, each encoded by KeyAction. */
+    void setFunctionKey(boolean enabled, String shortOpen, String shortClosed, String longPress) = 11;
+
+    /** Screen timeout per hinge position. Turning it off puts originalMs back. See ScreenTimeouts. */
+    void setScreenTimeouts(boolean enabled, int openMs, int closedMs, int originalMs) = 12;
+
+    /** Shoulder button actions while the hinge is closed, each encoded by KeyAction. */
+    void setShoulderButtons(boolean enabled, String l1, String l2, String r1, String r2) = 13;
+
+    /** The app's running accessibility service, or null. It hides remapped buttons from apps. */
+    void setButtonBlocker(IButtonBlocker blocker) = 14;
+
+    /** Keeps Shizuku able to restart by itself. Called once, when its setup is finished. */
+    boolean prepareShizuku() = 15;
 }

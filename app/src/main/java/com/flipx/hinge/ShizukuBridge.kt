@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 18
+    private const val SERVICE_VERSION = 32
 
     @Volatile var service: IUserService? = null
         private set
@@ -48,6 +48,12 @@ object ShizukuBridge {
                     runCatching {
                         svc.setLaunchers(Prefs.openLauncher(ctx), Prefs.closeLauncher(ctx))
                     }.onFailure { Log.w(TAG, "setLaunchers err: ${it.message}") }
+                    pushSwitchRules(ctx)
+                    pushFunctionKey(ctx)
+                    pushShoulderButtons(ctx)
+                    pushButtonBlocker()
+                    pushScreenTimeouts(ctx)
+                    finishShizukuSetup(ctx)
                     // Reapply the orientation-lock preference — wm flag resets across reboots
                     runCatching {
                         svc.setOrientationLock(Prefs.orientationLock(ctx))
@@ -62,6 +68,8 @@ object ShizukuBridge {
         override fun onServiceDisconnected(name: ComponentName?) {
             service = null
             Log.i(TAG, "UserService disconnected")
+            // Nobody is left to run the actions, so give the buttons back to the apps.
+            runCatching { ButtonBlocker.current?.binder?.block(0) }
             listener?.onDisconnected()
         }
     }
@@ -82,14 +90,20 @@ object ShizukuBridge {
         }
     }
 
+    /** Called once per process, from [FlipxApp]. */
     fun init(context: Context) {
         appCtx = context.applicationContext
         Shizuku.addRequestPermissionResultListener(permListener)
-        Shizuku.addBinderReceivedListenerSticky { tryBindOrRequest() }
+        Shizuku.addBinderReceivedListenerSticky { bindIfPermitted() }
         Shizuku.addBinderDeadListener {
             service = null
             listener?.onDisconnected()
         }
+    }
+
+    /** For background callers: never shows the permission prompt. */
+    fun bindIfPermitted() {
+        if (hasPermission()) bind()
     }
 
     fun tryBindOrRequest() {
@@ -113,6 +127,57 @@ object ShizukuBridge {
         runCatching {
             svc.setLaunchers(Prefs.openLauncher(ctx), Prefs.closeLauncher(ctx))
         }.onFailure { Log.w(TAG, "pushLaunchers err: ${it.message}") }
+    }
+
+    /** Push the "switch from inside apps" rules to the running daemon. */
+    fun pushSwitchRules(ctx: Context) {
+        val svc = service ?: return
+        val rules = Prefs.switchRules(ctx)
+        runCatching {
+            svc.setSwitchRules(rules.switchFromApps, rules.stay.toList(), rules.leave.toList())
+        }.onFailure { Log.w(TAG, "setSwitchRules err: ${it.message}") }
+    }
+
+    /** Push the function key actions to the running daemon. */
+    fun pushFunctionKey(ctx: Context) {
+        val svc = service ?: return
+        val c = Prefs.functionKey(ctx)
+        runCatching {
+            svc.setFunctionKey(c.enabled, c.shortOpen.encode(), c.shortClosed.encode(), c.long.encode())
+        }.onFailure { Log.w(TAG, "setFunctionKey err: ${it.message}") }
+    }
+
+    /** Push the shoulder button actions to the running daemon. */
+    fun pushShoulderButtons(ctx: Context) {
+        val svc = service ?: return
+        val c = Prefs.shoulderButtons(ctx)
+        runCatching {
+            svc.setShoulderButtons(c.enabled, c.l1.encode(), c.l2.encode(), c.r1.encode(), c.r2.encode())
+        }.onFailure { Log.w(TAG, "setShoulderButtons err: ${it.message}") }
+    }
+
+    /** Give the daemon the running accessibility service, or null if there is none. */
+    fun pushButtonBlocker() {
+        val svc = service ?: return
+        runCatching { svc.setButtonBlocker(ButtonBlocker.current?.binder) }
+            .onFailure { Log.w(TAG, "setButtonBlocker err: ${it.message}") }
+    }
+
+    /** The last part of the Shizuku setup, which only shell may do. */
+    private fun finishShizukuSetup(ctx: Context) {
+        val svc = service ?: return
+        if (!Prefs.shizukuSetupActive(ctx)) return
+        runCatching { if (svc.prepareShizuku()) Prefs.setShizukuSetupActive(ctx, false) }
+            .onFailure { Log.w(TAG, "prepareShizuku err: ${it.message}") }
+    }
+
+    /** Push the screen timeouts to the running daemon, which applies them. */
+    fun pushScreenTimeouts(ctx: Context) {
+        val svc = service ?: return
+        val t = Prefs.screenTimeouts(ctx)
+        runCatching {
+            svc.setScreenTimeouts(t.enabled, t.openMs, t.closedMs, t.originalMs)
+        }.onFailure { Log.w(TAG, "setScreenTimeouts err: ${it.message}") }
     }
 
     private fun bind() {

@@ -8,6 +8,21 @@ object Prefs {
     private const val KEY_CLOSE = "close_launcher_pkg"
     private const val KEY_HINGE_OPEN = "hinge_is_open"
     private const val KEY_ORIENTATION_LOCK = "orientation_lock"
+    private const val KEY_SWITCH_FROM_APPS = "switch_from_apps"
+    private const val KEY_STAY_PKGS = "stay_pkgs"
+    private const val KEY_LEAVE_PKGS = "leave_pkgs"
+    private const val KEY_FN_ENABLED = "fn_enabled"
+    private const val KEY_FN_SHORT_OPEN = "fn_short_open"
+    private const val KEY_FN_SHORT_CLOSED = "fn_short_closed"
+    private const val KEY_FN_LONG = "fn_long"
+    private const val KEY_SHOULDER_ENABLED = "shoulder_enabled"
+    private const val KEY_SHOULDER_PREFIX = "shoulder_" // + l1, l2, r1, r2
+    private const val KEY_TIMEOUT_ENABLED = "timeout_enabled"
+    private const val KEY_TIMEOUT_OPEN = "timeout_open"
+    private const val KEY_TIMEOUT_CLOSED = "timeout_closed"
+    private const val KEY_TIMEOUT_ORIGINAL = "timeout_original"
+    private const val KEY_SHIZUKU_SETUP = "shizuku_setup_active"
+    private const val KEY_SHIZUKU_SETTINGS = "shizuku_settings_skipped"
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -40,5 +55,88 @@ object Prefs {
 
     fun setOrientationLock(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_ORIENTATION_LOCK, enabled).apply()
+    }
+
+    fun switchRules(ctx: Context): SwitchRules = prefs(ctx).let { p ->
+        SwitchRules(
+            switchFromApps = p.getBoolean(KEY_SWITCH_FROM_APPS, false),
+            stay = p.getStringSet(KEY_STAY_PKGS, null).orEmpty().toSet(),
+            leave = p.getStringSet(KEY_LEAVE_PKGS, null).orEmpty().toSet(),
+        )
+    }
+
+    fun functionKey(ctx: Context): FunctionKeyConfig = prefs(ctx).let { p ->
+        FunctionKeyConfig(
+            enabled = p.getBoolean(KEY_FN_ENABLED, false),
+            shortOpen = KeyAction.parse(p.getString(KEY_FN_SHORT_OPEN, null), KeyAction.NONE),
+            shortClosed = KeyAction.parse(p.getString(KEY_FN_SHORT_CLOSED, null), KeyAction.NONE),
+            long = KeyAction.parse(p.getString(KEY_FN_LONG, null), KeyAction.HOME),
+        )
+    }
+
+    fun setFunctionKey(ctx: Context, config: FunctionKeyConfig) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_FN_ENABLED, config.enabled)
+            .putString(KEY_FN_SHORT_OPEN, config.shortOpen.encode())
+            .putString(KEY_FN_SHORT_CLOSED, config.shortClosed.encode())
+            .putString(KEY_FN_LONG, config.long.encode())
+            .apply()
+    }
+
+    fun shoulderButtons(ctx: Context): ShoulderConfig = prefs(ctx).let { p ->
+        val defaults = ShoulderConfig(enabled = p.getBoolean(KEY_SHOULDER_ENABLED, false))
+        ShoulderButton.values().fold(defaults) { config, b ->
+            config.with(b, KeyAction.parse(p.getString(shoulderKey(b), null), config.action(b)))
+        }
+    }
+
+    fun setShoulderButtons(ctx: Context, config: ShoulderConfig) {
+        prefs(ctx).edit().apply {
+            putBoolean(KEY_SHOULDER_ENABLED, config.enabled)
+            for (b in ShoulderButton.values()) putString(shoulderKey(b), config.action(b).encode())
+        }.apply()
+    }
+
+    private fun shoulderKey(button: ShoulderButton) = KEY_SHOULDER_PREFIX + button.name.lowercase()
+
+    fun screenTimeouts(ctx: Context): ScreenTimeouts = prefs(ctx).let { p ->
+        ScreenTimeouts(
+            enabled = p.getBoolean(KEY_TIMEOUT_ENABLED, false),
+            openMs = p.getInt(KEY_TIMEOUT_OPEN, 0),
+            closedMs = p.getInt(KEY_TIMEOUT_CLOSED, 0),
+            originalMs = p.getInt(KEY_TIMEOUT_ORIGINAL, 0),
+        )
+    }
+
+    fun setScreenTimeouts(ctx: Context, timeouts: ScreenTimeouts) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_TIMEOUT_ENABLED, timeouts.enabled)
+            .putInt(KEY_TIMEOUT_OPEN, timeouts.openMs)
+            .putInt(KEY_TIMEOUT_CLOSED, timeouts.closedMs)
+            .putInt(KEY_TIMEOUT_ORIGINAL, timeouts.originalMs)
+            .apply()
+    }
+
+    /** Whether the user started setting up Shizuku and hasn't got it working with flipx yet. */
+    fun shizukuSetupActive(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SHIZUKU_SETUP, false)
+
+    fun setShizukuSetupActive(ctx: Context, active: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SHIZUKU_SETUP, active).apply()
+    }
+
+    /** True unless the user is going through flipx's Shizuku setup and hasn't skipped its settings
+     *  file, so existing installs are never asked to replace their settings. */
+    fun shizukuSettingsSkipped(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SHIZUKU_SETTINGS, true)
+
+    fun setShizukuSettingsSkipped(ctx: Context, skipped: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SHIZUKU_SETTINGS, skipped).apply()
+    }
+
+    fun setSwitchRules(ctx: Context, rules: SwitchRules) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_SWITCH_FROM_APPS, rules.switchFromApps)
+            .putStringSet(KEY_STAY_PKGS, rules.stay)
+            .putStringSet(KEY_LEAVE_PKGS, rules.leave)
+            .apply()
     }
 }

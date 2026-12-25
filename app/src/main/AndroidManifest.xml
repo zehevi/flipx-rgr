@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Only to download and install Shizuku-Next, when the user asks for it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -9,9 +12,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
+        android:name=".FlipxApp"
         android:allowBackup="false"
         android:icon="@android:drawable/ic_menu_compass"
         android:label="@string/app_name"
@@ -26,6 +34,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".StatusActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ShizukuSetupActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
 
         <!-- The HOME proxy. Transparent, no history, no recents. Routes each home press
              to the configured target launcher based on current hinge state. -->
@@ -65,6 +83,29 @@
                 <action android:name="flipx.HINGE_CLOSE" />
             </intent-filter>
         </receiver>
+
+        <!-- Hides remapped shoulder buttons from apps. The daemon turns it on and off. -->
+        <service
+            android:name=".ButtonBlocker"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/button_blocker" />
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
 
         <!-- Shizuku provider -->
         <provider

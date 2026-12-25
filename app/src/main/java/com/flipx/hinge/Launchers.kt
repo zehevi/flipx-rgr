@@ -22,8 +22,29 @@ object Launchers {
             .toList()
     }
 
+    /** Every app with a launcher icon, except flipx. Loads all labels, so call it off the main thread. */
+    fun listLaunchableApps(ctx: Context): List<LauncherInfo> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val pm = ctx.packageManager
+        return pm.queryIntentActivities(intent, 0)
+            .asSequence()
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .filter { it != ctx.packageName }
+            .map { LauncherInfo(it, labelFor(ctx, it)) }
+            .sortedBy { it.label.lowercase() }
+            .toList()
+    }
+
+    /** The package that gets the home button, or "" if Android would ask which one to use. */
+    fun currentHome(ctx: Context): String {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return ctx.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName?.takeIf { it != "android" }.orEmpty()
+    }
+
     fun labelFor(ctx: Context, pkg: String): String {
-        if (pkg.isEmpty()) return "(not set)"
+        if (pkg.isEmpty()) return "Not set"
         return try {
             ctx.packageManager.getApplicationLabel(
                 ctx.packageManager.getApplicationInfo(pkg, 0)

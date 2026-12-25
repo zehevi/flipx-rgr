@@ -1,25 +1,30 @@
 package com.flipx.hinge
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.doOnPreDraw
+import androidx.core.view.isVisible
 import com.flipx.hinge.databinding.ActivityMainBinding
+import com.flipx.hinge.databinding.RowSwitchBinding
+import com.flipx.hinge.databinding.RowValueBinding
 
+/** The settings, grouped by hinge position. Every change is saved and sent to the daemon at once. */
 class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private lateinit var binding: ActivityMainBinding
+    private val timeoutChoices by lazy { TimeoutChoices.load(this) }
+    private var resumedAt = 0L
     private val ui = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
-            render()
+            renderStatus()
             ui.postDelayed(this, 1000)
         }
     }
@@ -30,18 +35,198 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         setContentView(binding.root)
 
         ShizukuBridge.listener = this
-        ShizukuBridge.init(applicationContext)
+        if (ShizukuBridge.service == null) ShizukuBridge.tryBindOrRequest()
 
-        binding.btnStop.setOnClickListener { ShizukuBridge.unbind() }
-        binding.txtLauncherOpen.setOnClickListener { pickLauncher(true) }
-        binding.txtLauncherClose.setOnClickListener { pickLauncher(false) }
-        binding.btnMakeHome.setOnClickListener { makeFlipxHome() }
+        setUpValues()
+        setUpSwitches()
+        renderSettings()
+    }
 
-        binding.swForceRotation.isChecked = Prefs.orientationLock(this)
-        binding.swForceRotation.setOnCheckedChangeListener { _, isChecked ->
-            Prefs.setOrientationLock(this, isChecked)
-            applyOrientationLock(isChecked)
+    private fun setUpValues() {
+        binding.rowStatus.root.setOnClickListener { startActivity(Intent(this, StatusActivity::class.java)) }
+        binding.rowStatus.value.setText(R.string.status_more)
+
+        row(binding.rowOpenLauncher, R.string.launcher_label) {
+            pickLauncher(R.string.launcher_open_title) { Prefs.setOpenLauncher(this, it) }
         }
+        row(binding.rowClosedLauncher, R.string.launcher_label) {
+            pickLauncher(R.string.launcher_closed_title) { Prefs.setCloseLauncher(this, it) }
+        }
+        row(binding.rowOpenKey, R.string.key_short_label) {
+            pickKeyAction(R.string.key_short_open_title, PRESS_ACTIONS) { c, a -> c.copy(shortOpen = a) }
+        }
+        row(binding.rowClosedKey, R.string.key_short_label) {
+            pickKeyAction(R.string.key_short_closed_title, PRESS_ACTIONS) { c, a -> c.copy(shortClosed = a) }
+        }
+        for ((button, row) in shoulderRows) {
+            row(row, shoulderLabel(button)) {
+                pickAction(shoulderLabel(button), PRESS_ACTIONS, R.string.key_action_normal) { action ->
+                    saveShoulderButtons { it.with(button, action) }
+                }
+            }
+        }
+        row(binding.rowLongKey, R.string.key_long_label) {
+            pickKeyAction(R.string.key_long_label, LONG_PRESS_ACTIONS) { c, a -> c.copy(long = a) }
+        }
+        row(binding.rowOpenTimeout, R.string.timeout_label) {
+            pickTimeout(R.string.timeout_open_title, { it.openMs }) { t, ms -> t.copy(openMs = ms) }
+        }
+        row(binding.rowClosedTimeout, R.string.timeout_label) {
+            pickTimeout(R.string.timeout_closed_title, { it.closedMs }) { t, ms -> t.copy(closedMs = ms) }
+        }
+        row(binding.rowStayApps, R.string.stay_apps_label) { pickStayApps() }
+        binding.rowStayApps.value.text = "›"
+    }
+
+    private val shoulderRows by lazy {
+        listOf(
+            ShoulderButton.L1 to binding.rowL1, ShoulderButton.L2 to binding.rowL2,
+            ShoulderButton.R1 to binding.rowR1, ShoulderButton.R2 to binding.rowR2,
+        )
+    }
+
+    private fun shoulderLabel(button: ShoulderButton): Int = when (button) {
+        ShoulderButton.L1 -> R.string.l1_label
+        ShoulderButton.L2 -> R.string.l2_label
+        ShoulderButton.R1 -> R.string.r1_label
+        ShoulderButton.R2 -> R.string.r2_label
+    }
+
+    private fun setUpSwitches() {
+        switch(
+            binding.swLeaveApps, R.string.leave_apps_label, R.string.leave_apps_note,
+            Prefs.switchRules(this).switchFromApps
+        ) { on -> saveSwitchRules(Prefs.switchRules(this).copy(switchFromApps = on)) }
+        switch(
+            binding.swRotation, R.string.rotation_label, R.string.rotation_note,
+            Prefs.orientationLock(this)
+        ) { on ->
+            Prefs.setOrientationLock(this, on)
+            applyOrientationLock(on)
+        }
+        switch(
+            binding.swFunctionKey, R.string.key_label, R.string.key_note,
+            Prefs.functionKey(this).enabled
+        ) { on -> saveFunctionKey { it.copy(enabled = on) } }
+        switch(
+            binding.swShoulder, R.string.shoulder_label, R.string.shoulder_note,
+            Prefs.shoulderButtons(this).enabled
+        ) { on -> saveShoulderButtons { it.copy(enabled = on) } }
+        switch(
+            binding.swTimeout, R.string.timeout_feature_label, R.string.timeout_note,
+            Prefs.screenTimeouts(this).enabled
+        ) { on ->
+            saveScreenTimeouts { if (on) it.turnedOn(TimeoutChoices.current(this)) else it.copy(enabled = false) }
+        }
+    }
+
+    private fun row(row: RowValueBinding, label: Int, onClick: () -> Unit) {
+        row.label.setText(label)
+        row.root.setOnClickListener { onClick() }
+    }
+
+    private fun switch(row: RowSwitchBinding, label: Int, note: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+        row.label.setText(label)
+        row.note.setText(note)
+        // The rows never restore an older position over the saved setting.
+        row.toggle.isSaveEnabled = false
+        row.toggle.isChecked = on
+        row.root.setOnClickListener {
+            row.toggle.toggle()
+            keepInPlace(row.root) { onChange(row.toggle.isChecked) }
+        }
+    }
+
+    /** Switches show and hide rows above them. Scroll along, so [view] stays under the finger. */
+    private fun keepInPlace(view: View, change: () -> Unit) {
+        val onScreen = view.top - binding.scroll.scrollY
+        change()
+        // Absolute, because the ScrollView may already have scrolled to fit the new height.
+        binding.scroll.doOnPreDraw { it.scrollTo(0, view.top - onScreen) }
+    }
+
+    private fun renderSettings() {
+        val key = Prefs.functionKey(this)
+        val shoulder = Prefs.shoulderButtons(this)
+        val timeouts = Prefs.screenTimeouts(this)
+        binding.rowOpenLauncher.value.text = Launchers.labelFor(this, Prefs.openLauncher(this))
+        binding.rowClosedLauncher.value.text = Launchers.labelFor(this, Prefs.closeLauncher(this))
+        binding.rowOpenKey.value.text = actionText(key.shortOpen)
+        binding.rowClosedKey.value.text = actionText(key.shortClosed)
+        binding.rowLongKey.value.text = actionText(key.long)
+        binding.rowOpenTimeout.value.text = TimeoutChoices.label(timeoutChoices, timeouts.openMs)
+        binding.rowClosedTimeout.value.text = TimeoutChoices.label(timeoutChoices, timeouts.closedMs)
+
+        for ((button, row) in shoulderRows) {
+            row.value.text = actionText(shoulder.action(button), R.string.key_action_normal)
+            row.root.isVisible = shoulder.enabled
+        }
+
+        for (r in listOf(binding.rowOpenKey, binding.rowClosedKey, binding.rowLongKey)) r.root.isVisible = key.enabled
+        for (r in listOf(binding.rowOpenTimeout, binding.rowClosedTimeout)) r.root.isVisible = timeouts.enabled
+        binding.rowStayApps.root.isVisible = Prefs.switchRules(this).switchFromApps || shoulder.enabled
+    }
+
+    private fun renderStatus() {
+        val step = SetupStep.next(this)
+        // Binding the daemon takes a moment; don't report that as a problem.
+        val connecting = step == SetupStep.START_WATCHER &&
+            SystemClock.elapsedRealtime() - resumedAt < CONNECT_GRACE_MS
+        binding.rowStatus.label.setText(
+            when {
+                connecting -> R.string.status_connecting
+                step != null -> R.string.status_problem
+                else -> R.string.status_ok
+            }
+        )
+        SetupStep.show(step.takeUnless { connecting }, binding.problem, this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumedAt = SystemClock.elapsedRealtime()
+        renderSettings()
+        ui.post(refresh)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        ui.removeCallbacks(refresh)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (ShizukuBridge.listener === this) ShizukuBridge.listener = null
+    }
+
+    override fun onConnected() = runOnUiThread { renderStatus() }
+    override fun onDisconnected() = runOnUiThread { renderStatus() }
+    override fun onPermissionResult(granted: Boolean) = runOnUiThread { renderStatus() }
+
+    // --- saving ---
+
+    private fun saveFunctionKey(change: (FunctionKeyConfig) -> FunctionKeyConfig) {
+        Prefs.setFunctionKey(this, change(Prefs.functionKey(this)))
+        ShizukuBridge.pushFunctionKey(this)
+        renderSettings()
+    }
+
+    private fun saveShoulderButtons(change: (ShoulderConfig) -> ShoulderConfig) {
+        Prefs.setShoulderButtons(this, change(Prefs.shoulderButtons(this)))
+        ShizukuBridge.pushShoulderButtons(this)
+        renderSettings()
+    }
+
+    private fun saveScreenTimeouts(change: (ScreenTimeouts) -> ScreenTimeouts) {
+        Prefs.setScreenTimeouts(this, change(Prefs.screenTimeouts(this)))
+        ShizukuBridge.pushScreenTimeouts(this)
+        renderSettings()
+    }
+
+    private fun saveSwitchRules(rules: SwitchRules) {
+        Prefs.setSwitchRules(this, rules)
+        ShizukuBridge.pushSwitchRules(this)
+        renderSettings()
     }
 
     private fun applyOrientationLock(enabled: Boolean) {
@@ -56,161 +241,124 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         }.start()
     }
 
-    override fun onResume() {
-        super.onResume()
-        ui.post(refresh)
-    }
+    // --- pickers ---
 
-    override fun onPause() {
-        super.onPause()
-        ui.removeCallbacks(refresh)
-    }
-
-    override fun onConnected() = runOnUiThread { render() }
-    override fun onDisconnected() = runOnUiThread { render() }
-    override fun onPermissionResult(granted: Boolean) = runOnUiThread { render() }
-
-    private enum class Stage { NotInstalled, NotRunning, NotGranted, NotBound, Ready }
-
-    private fun stage(): Stage {
-        if (!isShizukuInstalled()) return Stage.NotInstalled
-        if (!ShizukuBridge.isShizukuAlive()) return Stage.NotRunning
-        if (!ShizukuBridge.hasPermission()) return Stage.NotGranted
-        val svc = ShizukuBridge.service ?: return Stage.NotBound
-        val running = runCatching { svc.isRunning }.getOrDefault(false)
-        return if (running) Stage.Ready else Stage.NotBound
-    }
-
-    private fun isShizukuInstalled(): Boolean = try {
-        packageManager.getPackageInfo(SHIZUKU_PKG, 0)
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
-    }
-
-    private fun render() {
-        val s = stage()
-        val svc = ShizukuBridge.service
-        val last = runCatching { svc?.lastEvent() ?: "—" }.getOrDefault("—")
-        val homeHolder = runCatching { svc?.currentHomeHolder() ?: "" }.getOrDefault("")
-        val flipxIsHome = homeHolder == packageName
-        val hingeOpen = Prefs.isHingeOpen(this)
-
-        binding.txtShizukuInstalled.text = "Shizuku installed: ${yesNo(isShizukuInstalled())}"
-        binding.txtShizuku.text          = "Shizuku running:   ${yesNo(ShizukuBridge.isShizukuAlive())}"
-        binding.txtPerm.text             = "Permission:        ${yesNo(ShizukuBridge.hasPermission())}"
-        binding.txtBound.text            = "UserService bound: ${yesNo(svc != null)}"
-        binding.txtWatch.text            = "Watcher active:    ${yesNo(s == Stage.Ready)}"
-        binding.txtHingeState.text       = "Hinge state:       ${if (hingeOpen) "open" else "closed"}"
-        binding.txtLast.text             = "Last event: $last"
-
-        binding.txtLauncherOpen.text = Launchers.labelFor(this, Prefs.openLauncher(this))
-        binding.txtLauncherClose.text = Launchers.labelFor(this, Prefs.closeLauncher(this))
-
-        binding.txtHomeHolder.text = when {
-            homeHolder.isEmpty() -> "Current home: (unknown — bind Shizuku to check)"
-            flipxIsHome -> "Current home: flipx ✓"
-            else -> "Current home: $homeHolder"
-        }
-        binding.btnMakeHome.isEnabled = svc != null && !flipxIsHome
-
-        when (s) {
-            Stage.NotInstalled -> {
-                binding.txtPrereq.setText(R.string.prereq_body)
-                binding.btnPrimary.setText(R.string.btn_install_shizuku)
-                binding.btnPrimary.setOnClickListener { openPlayStore(SHIZUKU_PKG) }
-                binding.btnSecondary.visibility = View.GONE
-                binding.btnStop.visibility = View.GONE
-            }
-            Stage.NotRunning -> {
-                binding.txtPrereq.setText(R.string.prereq_body_start)
-                binding.btnPrimary.setText(R.string.btn_open_shizuku)
-                binding.btnPrimary.setOnClickListener { openShizuku() }
-                binding.btnSecondary.visibility = View.GONE
-                binding.btnStop.visibility = View.GONE
-            }
-            Stage.NotGranted -> {
-                binding.txtPrereq.setText(R.string.prereq_body_grant)
-                binding.btnPrimary.setText(R.string.btn_grant)
-                binding.btnPrimary.setOnClickListener { ShizukuBridge.tryBindOrRequest() }
-                binding.btnSecondary.visibility = View.VISIBLE
-                binding.btnSecondary.setText(R.string.btn_open_shizuku)
-                binding.btnSecondary.setOnClickListener { openShizuku() }
-                binding.btnStop.visibility = View.GONE
-            }
-            Stage.NotBound -> {
-                binding.txtPrereq.setText(R.string.prereq_body_bind)
-                binding.btnPrimary.setText(R.string.btn_bind)
-                binding.btnPrimary.setOnClickListener { ShizukuBridge.tryBindOrRequest() }
-                binding.btnSecondary.visibility = View.GONE
-                binding.btnStop.visibility = View.GONE
-            }
-            Stage.Ready -> {
-                binding.txtPrereq.setText(R.string.prereq_body_ready)
-                binding.btnPrimary.visibility = View.GONE
-                binding.btnSecondary.visibility = View.GONE
-                binding.btnStop.visibility = View.VISIBLE
-            }
-        }
-        if (s != Stage.Ready) binding.btnPrimary.visibility = View.VISIBLE
-    }
-
-    private fun pickLauncher(forOpen: Boolean) {
-        val installed = Launchers.listHomeApps(this).filter { it.pkg != packageName }
-        val labels = mutableListOf(getString(R.string.launcher_none))
-        labels.addAll(installed.map { it.label })
+    private fun pickLauncher(title: Int, save: (String) -> Unit) {
+        val installed = Launchers.listHomeApps(this)
+        val labels = listOf(getString(R.string.launcher_none)) + installed.map { it.label }
         AlertDialog.Builder(this)
-            .setTitle(R.string.launcher_picker_title)
+            .setTitle(title)
             .setItems(labels.toTypedArray()) { _, which ->
-                val pkg = if (which == 0) "" else installed[which - 1].pkg
-                if (forOpen) Prefs.setOpenLauncher(this, pkg)
-                else Prefs.setCloseLauncher(this, pkg)
+                save(if (which == 0) "" else installed[which - 1].pkg)
                 ShizukuBridge.pushLaunchers(this)
-                render()
+                renderSettings()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
-    private fun makeFlipxHome() {
-        val svc = ShizukuBridge.service ?: run {
-            Toast.makeText(this, "Bind Shizuku first", Toast.LENGTH_SHORT).show()
-            return
-        }
+    private fun pickTimeout(title: Int, get: (ScreenTimeouts) -> Int, set: (ScreenTimeouts, Int) -> ScreenTimeouts) {
+        val current = timeoutChoices.indexOfFirst { it.ms == get(Prefs.screenTimeouts(this)) }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(timeoutChoices.map { it.label }.toTypedArray(), current) { dialog, which ->
+                saveScreenTimeouts { set(it, timeoutChoices[which].ms) }
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun actionText(action: KeyAction, none: Int = R.string.key_action_none): String =
+        if (action.type == KeyAction.Type.APP) Launchers.labelFor(this, action.pkg)
+        else getString(actionLabel(action.type, none))
+
+    private fun actionLabel(type: KeyAction.Type, none: Int): Int = when (type) {
+        KeyAction.Type.NONE -> none
+        KeyAction.Type.HOME -> R.string.key_action_home
+        KeyAction.Type.PLAY_PAUSE -> R.string.key_action_play_pause
+        KeyAction.Type.STOP -> R.string.key_action_stop
+        KeyAction.Type.NEXT -> R.string.key_action_next
+        KeyAction.Type.PREVIOUS -> R.string.key_action_previous
+        KeyAction.Type.FORWARD_10 -> R.string.key_action_forward_10
+        KeyAction.Type.BACK_10 -> R.string.key_action_back_10
+        KeyAction.Type.APP -> R.string.key_action_app
+    }
+
+    private fun pickKeyAction(
+        title: Int,
+        types: List<KeyAction.Type>,
+        set: (FunctionKeyConfig, KeyAction) -> FunctionKeyConfig,
+    ) = pickAction(title, types, R.string.key_action_none) { action -> saveFunctionKey { set(it, action) } }
+
+    private fun pickAction(title: Int, types: List<KeyAction.Type>, none: Int, save: (KeyAction) -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(types.map { getString(actionLabel(it, none)) }.toTypedArray()) { _, which ->
+                val type = types[which]
+                if (type == KeyAction.Type.APP) pickApp { pkg -> save(KeyAction(type, pkg)) }
+                else save(KeyAction(type))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun pickApp(onPicked: (String) -> Unit) {
         Thread {
-            val ok = runCatching { svc.setHomeHolder(packageName) }.getOrDefault(false)
+            val apps = Launchers.listLaunchableApps(this)
             runOnUiThread {
-                Toast.makeText(
-                    this,
-                    if (ok) "flipx is now the default home" else "Failed to set home — check logcat",
-                    Toast.LENGTH_SHORT
-                ).show()
-                render()
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.key_app_title)
+                    .setItems(apps.map { it.label }.toTypedArray()) { _, which -> onPicked(apps[which].pkg) }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
             }
         }.start()
     }
 
-    private fun yesNo(v: Boolean) = if (v) "yes" else "no"
-
-    private fun openPlayStore(pkg: String) {
-        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
-        try {
-            startActivity(market)
-        } catch (_: ActivityNotFoundException) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app")))
-        }
+    /** One list of all apps; ticked apps are the ones a flip won't leave. Ticked first. */
+    private fun pickStayApps() {
+        val row = binding.rowStayApps.root
+        row.isEnabled = false // loading the list takes a moment; don't open it twice
+        val launchers = setOf(Prefs.openLauncher(this), Prefs.closeLauncher(this))
+        Thread {
+            val rules = Prefs.switchRules(this)
+            val apps = Launchers.listLaunchableApps(this)
+                .filter { it.pkg !in launchers }
+                .sortedByDescending { rules.staysIn(it.pkg) } // stable: stays alphabetical
+            runOnUiThread {
+                row.isEnabled = true
+                if (!isFinishing && !isDestroyed) showStayAppsDialog(apps, rules)
+            }
+        }.start()
     }
 
-    private fun openShizuku() {
-        val intent = packageManager.getLaunchIntentForPackage(SHIZUKU_PKG)
-        if (intent != null) {
-            startActivity(intent)
-        } else {
-            Toast.makeText(this, "Shizuku not installed", Toast.LENGTH_SHORT).show()
-        }
+    private fun showStayAppsDialog(apps: List<LauncherInfo>, rules: SwitchRules) {
+        val checked = BooleanArray(apps.size) { rules.staysIn(apps[it].pkg) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.stay_apps_label)
+            .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val shown = apps.map { it.pkg }.toSet()
+                val marked = apps.filterIndexed { i, _ -> checked[i] }.map { it.pkg }.toSet()
+                saveSwitchRules(Prefs.switchRules(this).withMarks(shown, marked))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     companion object {
-        private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
+        private const val CONNECT_GRACE_MS = 3000L
+
+        private val PRESS_ACTIONS = listOf(
+            KeyAction.Type.APP, KeyAction.Type.PLAY_PAUSE, KeyAction.Type.STOP,
+            KeyAction.Type.NEXT, KeyAction.Type.PREVIOUS,
+            KeyAction.Type.FORWARD_10, KeyAction.Type.BACK_10,
+            KeyAction.Type.HOME, KeyAction.Type.NONE,
+        )
+        private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOME)
     }
 }

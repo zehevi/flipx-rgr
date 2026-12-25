@@ -1,33 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">flipx</string>
-    <string name="subtitle">Hinge → routes the home button</string>
+    <string name="app_name">Flipx-rgr</string>
 
-    <string name="prereq_header">Prerequisite</string>
-    <string name="status_header">Status</string>
-    <string name="launcher_header">Routing</string>
-    <string name="home_role_header">Default home</string>
-
-    <string name="prereq_body">flipx requires Shizuku to run. Shizuku is a free third-party service that grants flipx the shell-level access it needs to read the hinge\'s input device. It does not require root.</string>
-    <string name="prereq_body_start">Shizuku is installed but not currently running. Open Shizuku and start it (the app explains the one-time ADB pairing flow).</string>
-    <string name="prereq_body_grant">Shizuku is running. Grant flipx permission to use it.</string>
-    <string name="prereq_body_bind">Ready. Tap to start the hinge watcher.</string>
-    <string name="prereq_body_ready">Watcher is active. Pick your launchers below, then tap \"Make flipx the home\".</string>
-
-    <string name="btn_install_shizuku">Install Shizuku</string>
+    <!-- Status line and setup problems -->
+    <string name="status_ok">✓ Flipx-rgr is running</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_problem">⚠ Flipx-rgr needs setup</string>
+    <string name="status_more">Status</string>
+    <string name="problem_install">Flipx-rgr needs Shizuku, a free app that lets it read the hinge without root.</string>
+    <string name="problem_setup">Shizuku isn\'t running yet. Finish setting it up.</string>
+    <string name="problem_shizuku_settings">Shizuku won\'t start after a reboot, because it hasn\'t loaded Flipx-rgr\'s settings.</string>
+    <string name="problem_start">Shizuku is installed but not running. Open it and start it; it explains the one-time pairing.</string>
+    <string name="problem_grant">Shizuku is running. Allow Flipx-rgr to use it.</string>
+    <string name="problem_watcher">The hinge watcher isn\'t running, so flips do nothing.</string>
+    <string name="problem_home">Flipx-rgr isn\'t your default home, so the home button won\'t follow the hinge.</string>
+    <string name="btn_set_up_shizuku">Set up Shizuku</string>
     <string name="btn_open_shizuku">Open Shizuku</string>
     <string name="btn_grant">Grant permission</string>
     <string name="btn_bind">Start watcher</string>
     <string name="btn_stop">Stop watcher</string>
-    <string name="btn_make_home">Make flipx the home</string>
+    <string name="btn_make_home">Make Flipx-rgr the home</string>
 
-    <string name="launcher_open_label">On hinge OPEN, route home to:</string>
-    <string name="launcher_close_label">On hinge CLOSE, route home to:</string>
-    <string name="launcher_picker_title">Choose launcher</string>
-    <string name="launcher_none">(none — open flipx UI)</string>
-    <string name="home_role_note">Tip: if ES-DE has a \"launcher mode\" QS tile, turn it OFF — flipx should be the only app holding the HOME role.</string>
+    <!-- Shizuku setup screen -->
+    <string name="shizuku_setup_header">Set up Shizuku</string>
+    <string name="shizuku_step_todo">○  %s</string>
+    <string name="shizuku_step_done">✓  %s</string>
+    <string name="shizuku_step_install">Install Shizuku-Next</string>
+    <string name="shizuku_step_usb">Turn on USB debugging</string>
+    <string name="shizuku_step_settings">Load Flipx-rgr\'s settings for Shizuku</string>
+    <string name="shizuku_step_start">Pair and start Shizuku</string>
+    <string name="shizuku_step_allow">Allow Flipx-rgr to use Shizuku</string>
+    <string name="shizuku_install_note">Flipx-rgr downloads it from the developer\'s GitHub page (about 8 MB) and checks the developer\'s signature. Android may first ask you to let Flipx-rgr install apps.</string>
+    <string name="shizuku_download">Download</string>
+    <string name="shizuku_downloading">Downloading… %d%%</string>
+    <string name="shizuku_download_retry">Try again</string>
+    <string name="shizuku_install">Install</string>
+    <string name="shizuku_download_failed">The download failed. Check your internet connection.</string>
+    <string name="shizuku_download_untrusted">The downloaded file isn\'t signed by Shizuku-Next\'s developer, so Flipx-rgr deleted it.</string>
+    <string name="shizuku_developer_note">Developer options are off. In “About”, tap “Build number” seven times, then come back.</string>
+    <string name="shizuku_usb_note">Turn on “USB debugging” and leave it on. You don\'t need a cable; it lets Shizuku restart by itself.</string>
+    <string name="shizuku_open_settings">Open settings</string>
+    <string name="shizuku_settings_note">1. Tap the button below. It saves a settings file and opens Shizuku.\n2. Finish Shizuku\'s welcome steps, if it shows them.\n3. In Shizuku, open Settings (the gear) › Tools › Restore settings.\n4. Choose flipx-shizuku-settings.json, then tap Restore.\n\nCome back here afterwards; Flipx-rgr checks that it worked. The file replaces all of Shizuku\'s settings. It makes Shizuku start on boot, restart after a crash, and turn wireless debugging off once it runs.</string>
+    <string name="shizuku_settings_save">Save the file and open Shizuku</string>
+    <string name="shizuku_settings_skip">Skip</string>
+    <string name="shizuku_settings_hint">In Shizuku: Settings › Tools › Restore settings</string>
+    <string name="shizuku_settings_missing">⚠ Shizuku hasn\'t loaded the file yet.\n\n%s</string>
+    <string name="shizuku_skip_message">Without these settings, Shizuku won\'t start by itself after a reboot, and Flipx-rgr won\'t work until you start it. You can also turn on “Start on boot” in Shizuku yourself.</string>
+    <string name="shizuku_settings_failed">Couldn\'t save the file to Downloads.</string>
+    <string name="shizuku_start_note">Connect to Wi-Fi, then tap Start in Shizuku and follow its pairing steps.</string>
+    <string name="shizuku_allow_note">Shizuku is running. Allow Flipx-rgr when it asks.</string>
+    <string name="shizuku_setup_finished">Shizuku is ready. After each reboot it needs Wi-Fi once to start.</string>
 
-    <string name="rotation_header">Rotation</string>
-    <string name="rotation_label">Lock orientation to hinge state</string>
-    <string name="rotation_note">When on: closing the hinge locks landscape; opening the hinge locks 90° counter-clockwise of that. Both directions stay locked so routed apps don\'t auto-rotate. When off, flipx never touches rotation.</string>
+    <!-- Status screen -->
+    <string name="status_header">Status</string>
+    <string name="status_installed">Shizuku installed: %s</string>
+    <string name="status_running">Shizuku running: %s</string>
+    <string name="status_permission">Permission granted: %s</string>
+    <string name="status_watcher">Watcher active: %s</string>
+    <string name="status_home">Default home: %s</string>
+    <string name="status_hinge">Hinge: %s</string>
+    <string name="status_last">Last event: %s</string>
+    <string name="yes">yes</string>
+    <string name="no">no</string>
+    <string name="hinge_open">open</string>
+    <string name="hinge_closed">closed</string>
+    <string name="home_role_note">Tip: if ES-DE has a \"launcher mode\" quick settings tile, turn it off. Only Flipx-rgr should be the default home.</string>
+
+    <!-- Main screen -->
+    <string name="open_header">When open</string>
+    <string name="closed_header">When closed</string>
+    <string name="always_header">Always</string>
+    <string name="features_header">Features</string>
+
+    <string name="launcher_label">Launcher</string>
+    <string name="launcher_open_title">Launcher when open</string>
+    <string name="launcher_closed_title">Launcher when closed</string>
+    <string name="launcher_none">None (home opens Flipx-rgr)</string>
+
+    <string name="key_short_label">Function key, short press</string>
+    <string name="key_short_open_title">Short press when open</string>
+    <string name="key_short_closed_title">Short press when closed</string>
+    <string name="key_long_label">Function key, long press</string>
+    <string name="key_label">Use the function key</string>
+    <string name="key_note">After a long press, a stock launcher may flash up briefly</string>
+    <string name="key_app_title">Choose app</string>
+    <string name="key_action_none">Nothing</string>
+    <string name="key_action_home">Go to your launcher</string>
+    <string name="key_action_play_pause">Play / pause</string>
+    <string name="key_action_stop">Stop music</string>
+    <string name="key_action_next">Next track</string>
+    <string name="key_action_previous">Previous track</string>
+    <string name="key_action_forward_10">Forward 10 seconds</string>
+    <string name="key_action_back_10">Back 10 seconds</string>
+    <string name="key_action_app">Open an app…</string>
+
+    <string name="l1_label">L1 button</string>
+    <string name="l2_label">L2 button</string>
+    <string name="r1_label">R1 button</string>
+    <string name="r2_label">R2 button</string>
+    <string name="shoulder_label">Remap L1, L2, R1 and R2</string>
+    <string name="shoulder_note">While closed and the screen is on. Games keep the normal buttons</string>
+    <string name="blocker_description">Keeps apps from also reacting to the shoulder buttons you remapped in Flipx-rgr. It can\'t see what is on your screen. Flipx-rgr turns this on and off by itself, with “Remap L1, L2, R1 and R2”.</string>
+    <string name="key_action_normal">Normal button</string>
+
+    <string name="timeout_label">Screen timeout</string>
+    <string name="timeout_open_title">Screen timeout when open</string>
+    <string name="timeout_closed_title">Screen timeout when closed</string>
+    <string name="timeout_feature_label">Set the screen timeout</string>
+    <string name="timeout_note">Turning this off puts back your previous timeout</string>
+
+    <string name="leave_apps_label">Leave apps when flipping</string>
+    <string name="leave_apps_note">When off, a flip only switches between launchers</string>
+    <string name="stay_apps_label">Games and apps to leave alone</string>
+
+    <string name="rotation_label">Lock rotation to the hinge</string>
+    <string name="rotation_note">Keeps apps from rotating on their own</string>
 </resources>
