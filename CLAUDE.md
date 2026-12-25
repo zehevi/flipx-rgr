@@ -55,7 +55,8 @@ Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3`
 - AIDL methods have explicit transaction ids. Give new methods a new id, and leave `destroy() = 16777114` alone, since Shizuku reserves it.
 - `ShizukuDownload` only accepts an APK signed with Shizuku-Next's certificate, which is pinned in the code. Shizuku gets shell access, so never loosen that check.
 - `ShizukuSettingsFile` follows the format of `SettingsBackup` in Shizuku-Next's source. Restoring a file there replaces all settings, so only offer it for installs that flipx started. To check a change safely, load the file in Shizuku and cancel at the confirmation, which shows how many settings it read.
-- Releases bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+- Releases bump `versionCode` and `versionName` in `app/build.gradle.kts`, then push a matching tag (`v0.8`) on `main`. `.github/workflows/release.yml` builds and publishes it, signed with the key in the `DEBUG_KEYSTORE_BASE64` secret.
+- The app is shown to users as "Flipx-rgr". Code, comments and the package keep the name flipx; changing the package would lose every user's settings.
 - `FlipxApp` reconnects to the daemon on every process start, but binding is asynchronous, so `ShizukuBridge.service` is still null for the first home press in a new process. Keep the `startActivity` fallback in `HomeRouterActivity` working.
 - Only the UI (`MainActivity`, `SetupStep`) may call `tryBindOrRequest`, which can show the permission prompt. Background code uses `bindIfPermitted`.
 - `onServiceConnected` re-sends every setting on each reconnect, so daemon setters must be harmless when repeated.

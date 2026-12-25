@@ -1,51 +1,55 @@
-# flipx
+# Flipx-rgr
 
 > Two home screens for the Anbernic RG Rotate. Flip the hinge open, you land on your gaming launcher. Flip it closed, you land on your everyday launcher. Automatic.
 
-The RG Rotate has a swivel hinge with a built-in Hall sensor. flipx listens for that sensor's state changes and routes the system home button to a different launcher depending on whether the hinge is open or closed — turning the physical flip into a one-handed gaming-vs-everyday-use toggle. Optionally also locks the screen rotation to match each hinge state.
+The RG Rotate has a swivel hinge with a built-in Hall sensor. Flipx-rgr listens for that sensor's state changes and routes the system home button to a different launcher depending on whether the hinge is open or closed — turning the physical flip into a one-handed gaming-vs-everyday-use toggle. Optionally also locks the screen rotation to match each hinge state.
+
+Flipx-rgr is a fork of [flipx](https://github.com/jlgrimes/flipx) by Jared Grimes. It adds switching from inside other apps, actions for the function key and shoulder buttons, screen timeouts by hinge state, and a guided Shizuku setup.
 
 ## Requirements
 
-- **Anbernic RG Rotate** (Android 12, Unisoc T618). Other devices won't work — flipx is hard-coded to this device's specific hinge input event.
-- **No root needed.** flipx runs as the `shell` user via Shizuku.
-- **[Shizuku](https://shizuku.rikka.app)** installed and started. flipx will not function without it.
-- Two launchers you actually want to switch between. flipx works with any app that declares `category.HOME` in its manifest (the stock Anbernic launcher, Pixel/AOSP launcher, Niagara, Lawnchair, hype, ES-DE in launcher mode, etc.). It won't list non-launcher apps.
+- **Anbernic RG Rotate** (Android 12, Unisoc T618). Other devices won't work — Flipx-rgr is hard-coded to this device's specific hinge input event.
+- **No root needed.** Flipx-rgr runs as the `shell` user via Shizuku.
+- **[Shizuku](https://shizuku.rikka.app)** installed and started. Flipx-rgr will not function without it.
+- Two launchers you actually want to switch between. Flipx-rgr works with any app that declares `category.HOME` in its manifest (the stock Anbernic launcher, Pixel/AOSP launcher, Niagara, Lawnchair, hype, ES-DE in launcher mode, etc.). It won't list non-launcher apps.
 
 ## Install — from scratch
 
-### 1. Install flipx
+### 1. Install Flipx-rgr
 
-Grab the latest APK from the [Releases](https://github.com/jlgrimes/flipx/releases) page and sideload it (`adb install flipx-vX.Y.apk` or open the APK file on the device).
+Grab the latest APK from the [Releases](https://github.com/zehevi/flipx-rgr/releases) page and sideload it (`adb install flipx-rgr-vX.Y.apk` or open the APK file on the device).
+
+If you have the original flipx, uninstall it first. Both use the same app ID but are signed with different keys, so Android can't update one to the other. This clears its settings.
 
 ### 2. Set up Shizuku
 
-Shizuku gives non-root apps shell-level access using ADB. Open flipx and tap **Set up Shizuku**; it walks you through these steps:
+Shizuku gives non-root apps shell-level access using ADB. Open Flipx-rgr and tap **Set up Shizuku**; it walks you through these steps:
 
-1. **Install Shizuku-Next.** flipx downloads the latest [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) release from GitHub and checks that its developer signed it. Android asks before installing it.
+1. **Install Shizuku-Next.** Flipx-rgr downloads the latest [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) release from GitHub and checks that its developer signed it. Android asks before installing it.
 2. **Turn on USB debugging** and leave it on. No cable is needed.
-3. **Load flipx's settings for Shizuku.** flipx saves a settings file to Downloads; load it in Shizuku with **Settings › Tools › Restore settings**. flipx ticks this step once Shizuku has loaded it. Shizuku then starts on boot, restarts after a crash, and turns wireless debugging off once it is running.
+3. **Load Flipx-rgr's settings for Shizuku.** Flipx-rgr saves a settings file to Downloads; load it in Shizuku with **Settings › Tools › Restore settings**. Flipx-rgr ticks this step once Shizuku has loaded it. Shizuku then starts on boot, restarts after a crash, and turns wireless debugging off once it is running.
 4. **Pair and start Shizuku**, following its own instructions.
-5. **Allow flipx** when Shizuku asks.
+5. **Allow Flipx-rgr** when Shizuku asks.
 
-After each reboot, Shizuku needs Wi-Fi once to start.
+After each reboot, Shizuku needs Wi-Fi once to start, and Android asks whether to allow wireless debugging. Tap **Allow**; hinge switching starts a few seconds later. Ticking "Always allow on this network" doesn't help, because Android 12 forgets it when it restarts.
 
 With USB debugging on and TCP mode in use, other devices on your Wi-Fi can see the debugging port (5555). A new computer still needs your approval, so don't accept a debugging prompt you didn't expect.
 
-If Shizuku is already installed, flipx uses it as it is and never touches its settings. The [original Shizuku](https://shizuku.rikka.app) works too.
+If Shizuku is already installed, Flipx-rgr uses it as it is and never touches its settings. The [original Shizuku](https://shizuku.rikka.app) works too.
 
-### 3. Configure flipx
+### 3. Configure Flipx-rgr
 
-Open flipx. The top line shows whether it's running. While something is missing, a box below it says what and has a button to fix it; work through those until it says "flipx is running". Tap the line for details.
+Open Flipx-rgr. The top line shows whether it's running. While something is missing, a box below it says what and has a button to fix it; work through those until it says "Flipx-rgr is running". Tap the line for details.
 
-1. **Grant Shizuku permission** — flipx will prompt; allow it.
+1. **Grant Shizuku permission** — Flipx-rgr will prompt; allow it.
 2. **Start the watcher** — this happens by itself; if not, tap *Start watcher*.
 3. **Pick your launchers:**
    - **When open → Launcher:** your gaming launcher (e.g. ES-DE).
    - **When closed → Launcher:** your everyday launcher (e.g. the stock Anbernic launcher).
    - The picker shows every installed app that declares `category.HOME`. If an app you want isn't there, it doesn't qualify as a launcher and can't be routed to.
-4. **Make flipx the default home** — tap **"Make flipx the home"**. Silent (no system chooser dialog) because it goes through Shizuku.
+4. **Make Flipx-rgr the default home** — tap **"Make Flipx-rgr the home"**. Silent (no system chooser dialog) because it goes through Shizuku.
 
-That's it. Press home or flip the hinge — flipx routes you to the right launcher based on hinge state.
+That's it. Press home or flip the hinge — Flipx-rgr routes you to the right launcher based on hinge state.
 
 ### 4. (Optional) Lock orientation to hinge state
 
@@ -54,9 +58,9 @@ That's it. Press home or flip the hinge — flipx routes you to the right launch
 | Toggle | Hinge close | Hinge open |
 |--------|-------------|------------|
 | ON  | locked landscape (rotation 1) | locked 90° CCW of close (rotation 0) |
-| OFF | flipx doesn't touch rotation | flipx doesn't touch rotation |
+| OFF | Flipx-rgr doesn't touch rotation | Flipx-rgr doesn't touch rotation |
 
-The open rotation matches the device's physical pivoted orientation when the hinge is open. Default off — turn on if you want flipx to control rotation; leave off if you want apps + sensor to handle it.
+The open rotation matches the device's physical pivoted orientation when the hinge is open. Default off — turn on if you want Flipx-rgr to control rotation; leave off if you want apps + sensor to handle it.
 
 ### 5. (Optional) Switch from inside other apps
 
@@ -71,7 +75,7 @@ Turn on **Use the function key** under **Features**, then choose what it does:
 - **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, or go to your launcher. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
 - **Long press**: open an app, or go to your launcher.
 
-Without this setting, a long press makes Android replace flipx as your default home with a stock launcher. With it on, flipx takes the role straight back; you may see that launcher for a moment.
+Without this setting, a long press makes Android replace Flipx-rgr as your default home with a stock launcher. With it on, Flipx-rgr takes the role straight back; you may see that launcher for a moment.
 
 ### 7. (Optional) Remap L1, L2, R1 and R2 while closed
 
@@ -80,7 +84,7 @@ Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for 
 - With the hinge open, all four are always normal buttons.
 - They also stay normal in anything on the **Games and apps to leave alone** list. Common emulators are already on it; add Android games you play with the hinge closed.
 - They only work while the screen is on, because the device switches its gamepad off with the screen.
-- Apps don't see the press of a remapped button. To hide it from them, flipx turns on its own accessibility service, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on. Turning the option off turns the service off too.
+- Apps don't see the press of a remapped button. To hide it from them, Flipx-rgr turns on its own accessibility service, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on. Turning the option off turns the service off too.
 
 ### 8. (Optional) Set the screen timeout by hinge state
 
@@ -88,7 +92,7 @@ Turn on **Set the screen timeout** under **Features** and pick a timeout under *
 
 ### 9. (Important) Turn off other "launcher mode" toggles
 
-If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. flipx needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
+If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. Flipx-rgr needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 
 ## How it works
 
@@ -108,7 +112,7 @@ HingeReceiver  →  SharedPreferences  (hinge_is_open := true/false)
 
 When you press home (or the auto-switch fires after a flip):
          ▼
-HomeRouterActivity (flipx is the HOME role holder)
+HomeRouterActivity (Flipx-rgr is the HOME role holder)
          │  reads hinge state from SharedPreferences
          ▼  am start -n <target>/.MainActivity via Shizuku (shell uid)
 [gaming launcher OR everyday launcher]
@@ -126,7 +130,7 @@ The full reverse-engineering trail (how we figured out the hinge is wired to `KE
 
 ## Troubleshooting
 
-**flipx says "Shizuku not running" but I just started it.**
+**Flipx-rgr says "Shizuku not running" but I just started it.**
 Open Shizuku, confirm it shows "Shizuku is running". If it's stopped, restart it via Wireless Debugging or ADB.
 
 **The flip works but the launcher doesn't auto-switch when I'm on a home screen.**
@@ -137,16 +141,16 @@ state := open via receiver
 foreground=<pkg> onLauncher=true ...
 launched via Shizuku: <component>
 ```
-If `state := ... via receiver` is missing, make sure you installed the latest APK and that the Shizuku daemon was restarted to pick up the new code (in flipx, tap **Status**, then stop and start the watcher).
+If `state := ... via receiver` is missing, make sure you installed the latest APK and that the Shizuku daemon was restarted to pick up the new code (in Flipx-rgr, tap **Status**, then stop and start the watcher).
 
 **I want to use a launcher that doesn't show up in the picker.**
-flipx's picker only lists apps that declare `category.HOME`. Apps like ES-DE only declare it when their internal "launcher mode" is enabled — turn that on in ES-DE settings first, then reopen the picker.
+Flipx-rgr's picker only lists apps that declare `category.HOME`. Apps like ES-DE only declare it when their internal "launcher mode" is enabled — turn that on in ES-DE settings first, then reopen the picker.
 
-**flipx grabbed my home role and now I can't get back to my old launcher.**
-Open flipx, change the close-launcher pick to whatever you want, then close the hinge. Or uninstall flipx — Android falls back to the next HOME-declaring app automatically.
+**Flipx-rgr grabbed my home role and now I can't get back to my old launcher.**
+Open Flipx-rgr, change the close-launcher pick to whatever you want, then close the hinge. Or uninstall Flipx-rgr — Android falls back to the next HOME-declaring app automatically.
 
 **ES-DE reloads every time I flip back to it.**
-That shouldn't happen in v0.7+ — both launchers stay warm and resume instantly. If you're seeing reloads, you might be on an older release; pull the latest from the [Releases](https://github.com/jlgrimes/flipx/releases) page.
+That shouldn't happen in v0.7+ — both launchers stay warm and resume instantly. If you're seeing reloads, you might be on an older release; pull the latest from the [Releases](https://github.com/zehevi/flipx-rgr/releases) page.
 
 **Logcat for general diagnostics:**
 ```
@@ -156,18 +160,28 @@ Every important transition logs from a single tag.
 
 ## Build from source
 
-Requires Android Studio (or just the Android SDK + JDK 17 + Gradle 8.7).
+Requires Android Studio (or just the Android SDK + JDK 17).
 
 ```
-git clone https://github.com/jlgrimes/flipx
-cd flipx
+git clone https://github.com/zehevi/flipx-rgr
+cd flipx-rgr
 # Open in Android Studio → Run, OR from CLI:
-gradle assembleRelease
+./gradlew assembleRelease
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-The release build is signed with the debug keystore for in-place upgrades from dev builds. For distribution beyond personal sideload, generate a dedicated release keystore and replace `signingConfig = signingConfigs.getByName("debug")` in `app/build.gradle.kts`.
+The build is signed with your computer's own debug keystore, so it can't be installed over an APK from the Releases page, or the other way around, without uninstalling first.
+
+### Publishing a release
+
+Pushing a version tag on `main` makes [GitHub Actions](.github/workflows/release.yml) test, build, sign and publish the APK:
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and commit to `main`.
+2. Tag that commit with the same version, for example `git tag v0.8`.
+3. Push both: `git push origin main v0.8`.
+
+The signing key comes from the repository secret `DEBUG_KEYSTORE_BASE64`.
 
 ## Credits
 
-Reverse engineering by [Jared Grimes](https://github.com/jlgrimes) with Claude. The trail is in [`hinge-findings.md`](./hinge-findings.md) — useful reading if you want to do something similar on a different OEM handheld.
+The original flipx and the reverse engineering are by [Jared Grimes](https://github.com/jlgrimes) with Claude. The trail is in [`hinge-findings.md`](./hinge-findings.md) — useful reading if you want to do something similar on a different OEM handheld.
