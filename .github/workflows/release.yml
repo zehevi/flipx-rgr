@@ -1,0 +1,85 @@
+# Builds and publishes a release when a version tag on main is pushed.
+#
+# To release:
+#   1. On main, bump versionCode and versionName in app/build.gradle.kts and commit.
+#   2. git tag v0.8        (must match versionName)
+#   3. git push origin main v0.8
+#
+# Needs the repository secret DEBUG_KEYSTORE_BASE64: the debug.keystore that signs the app,
+# encoded as base64. Android only installs an update signed with the same key as the
+# installed app, so changing it means everyone has to uninstall first.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # main's history, for the check below
+          persist-credentials: false
+
+      # A tag push doesn't say which branch the commit is on.
+      - name: Check that the tag is on main and matches versionName
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Push the commit to main, then re-run this job."
+            exit 1
+          fi
+          version=$(sed -nE 's/^ *versionName = "(.*)"/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but versionName is \"$version\"."
+            exit 1
+          fi
+
+      # Without this, Gradle would sign with a new random key.
+      - name: Restore the signing key
+        env:
+          KEYSTORE: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::The repository secret DEBUG_KEYSTORE_BASE64 is not set."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/android"
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/android/debug.keystore"
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/android" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Test and build
+        run: ./gradlew testReleaseUnitTest assembleRelease --console=plain
+
+      - name: Check the APK's signature
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          actual=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/.*certificate SHA-256 digest: //p' | sort -u)
+          expected=$(keytool -exportcert -keystore "$ANDROID_USER_HOME/debug.keystore" \
+            -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          echo "Signed with $actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::The APK is not signed with the key from DEBUG_KEYSTORE_BASE64."
+            exit 1
+          fi
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          apk="flipx-rgr-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "$GITHUB_REF_NAME" "$apk" \
+            --verify-tag --title "Flipx-rgr $GITHUB_REF_NAME" --generate-notes
