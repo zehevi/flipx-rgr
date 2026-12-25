@@ -38,7 +38,9 @@ Flow on a hinge flip:
 5. `HomeRouterActivity` reads the state from `Prefs`, launches the target and finishes. A normal home press enters here.
 6. If step 4 stayed in the app, the switch is owed (`OwedSwitch`). Launchers run as ordinary tasks, so leaving that app with Back reveals the old launcher with no HOME intent. The daemon follows `wm_set_resumed_activity` in the events log and fires HOME when the wrong launcher appears.
 
-`writeState` waits for its broadcast to finish and must stay ahead of `maybeAutoSwitch`; otherwise the router reads the previous hinge state.
+`writeState` waits for its broadcast to finish and must stay ahead of `maybeAutoSwitch`; otherwise the router reads the previous hinge state. It uses the foreground broadcast queue, because at boot the background one is blocked for about 10 seconds.
+
+After a boot the first launcher is chosen before the daemon runs, from the state saved in `Prefs`. When the daemon starts it reads the real position and treats the switch as owed, which corrects a wrong launcher.
 
 Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): the OEM key handler can't be blocked. A short press is free to use, but holding it ~400 ms makes the OEM give the HOME role to a stock launcher and open it. For a long press the daemon waits for that, takes the role back with `cmd role add-role-holder`, then runs the user's action.
 

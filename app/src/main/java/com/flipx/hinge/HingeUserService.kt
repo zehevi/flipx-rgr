@@ -77,6 +77,8 @@ class HingeUserService : IUserService.Stub {
 
     override fun startWatch() {
         if (watcherThread != null) return
+        // Listen before reading the position, so a flip in between isn't missed.
+        val events = runCatching { startHingeEvents() }.getOrNull()
         // Flips made while no daemon was running were missed, so start from the real position.
         val initiallyOpen = readHingeOpen()
         if (initiallyOpen != null) synchronized(lock) { hinge.reset(initiallyOpen) }
@@ -84,8 +86,13 @@ class HingeUserService : IUserService.Stub {
         val t = Thread({
             // Not on the caller's thread: this waits for the app's main thread to handle a
             // broadcast, and that thread is the one blocked calling us.
-            if (initiallyOpen != null) synchronized(lock) { writeState(initiallyOpen) }
-            runWatcher()
+            if (initiallyOpen != null) synchronized(lock) {
+                writeState(initiallyOpen)
+                // After a boot, the launcher in front was chosen by the position saved before it.
+                owedSwitch.onFlip(switchedNow = false)
+                focusedAppPackage()?.let { onAppShown(it) }
+            }
+            runWatcher(events)
         }, "flipx-hinge-watcher")
         t.isDaemon = true
         watcherThread = t
@@ -389,12 +396,18 @@ class HingeUserService : IUserService.Stub {
         }
     }
 
-    private fun runWatcher() {
+    private fun startHingeEvents(): Process =
+        ProcessBuilder("/system/bin/getevent", "-t", EVENT_DEVICE)
+            .redirectErrorStream(true).start()
+            .also { watcherProcess = it }
+
+    /** [started] is a reader that is already running, if there is one. */
+    private fun runWatcher(started: Process?) {
+        var next = started
         while (watcherThread != null) {
             try {
-                val proc = ProcessBuilder("/system/bin/getevent", "-t", EVENT_DEVICE)
-                    .redirectErrorStream(true).start()
-                watcherProcess = proc
+                val proc = next ?: startHingeEvents()
+                next = null
                 val reader = BufferedReader(InputStreamReader(proc.inputStream))
                 reader.useLines { lines ->
                     for (line in lines) {
@@ -598,6 +611,8 @@ class HingeUserService : IUserService.Stub {
             val proc = ProcessBuilder(
                 "/system/bin/am", "broadcast",
                 "--include-stopped-packages",
+                // Without this it queues behind every app's BOOT_COMPLETED, 10 s after a boot.
+                "-f", FLAG_RECEIVER_FOREGROUND,
                 "-n", "com.flipx.hinge/.HingeReceiver",
                 "-a", action
             ).redirectErrorStream(true).start()
@@ -633,6 +648,8 @@ class HingeUserService : IUserService.Stub {
         private const val EVENT_DEVICE = "/dev/input/event2"
         private const val KEY_F12 = 0x58
         private const val KEY_F9  = 0x43
+
+        private const val FLAG_RECEIVER_FOREGROUND = "0x10000000"
 
         private const val JUMP_MS = 10_000L
 
