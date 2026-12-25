@@ -176,7 +176,7 @@ The build is signed with your computer's own debug keystore, so it can't be inst
 
 Pushing a version tag on `main` makes [GitHub Actions](.github/workflows/release.yml) test, build, sign and publish the APK:
 
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and commit to `main`.
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, add a section for the version to [`CHANGELOG.md`](./CHANGELOG.md), and commit to `main`. That section becomes the release notes.
 2. Tag that commit with the same version, for example `git tag v0.8`.
 3. Push both: `git push origin main v0.8`.
 
