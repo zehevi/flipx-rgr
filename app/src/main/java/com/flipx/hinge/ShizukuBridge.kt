@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 30
+    private const val SERVICE_VERSION = 31
 
     @Volatile var service: IUserService? = null
         private set
@@ -53,6 +53,7 @@ object ShizukuBridge {
                     pushShoulderButtons(ctx)
                     pushButtonBlocker()
                     pushScreenTimeouts(ctx)
+                    finishShizukuSetup(ctx)
                     // Reapply the orientation-lock preference — wm flag resets across reboots
                     runCatching {
                         svc.setOrientationLock(Prefs.orientationLock(ctx))
@@ -160,6 +161,14 @@ object ShizukuBridge {
         val svc = service ?: return
         runCatching { svc.setButtonBlocker(ButtonBlocker.current?.binder) }
             .onFailure { Log.w(TAG, "setButtonBlocker err: ${it.message}") }
+    }
+
+    /** The last part of the Shizuku setup, which only shell may do. */
+    private fun finishShizukuSetup(ctx: Context) {
+        val svc = service ?: return
+        if (!Prefs.shizukuSetupActive(ctx)) return
+        runCatching { if (svc.prepareShizuku()) Prefs.setShizukuSetupActive(ctx, false) }
+            .onFailure { Log.w(TAG, "prepareShizuku err: ${it.message}") }
     }
 
     /** Push the screen timeouts to the running daemon, which applies them. */

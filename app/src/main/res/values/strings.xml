@@ -8,16 +8,48 @@
     <string name="status_problem">⚠ flipx needs setup</string>
     <string name="status_more">Status</string>
     <string name="problem_install">flipx needs Shizuku, a free app that lets it read the hinge without root.</string>
+    <string name="problem_setup">Shizuku isn\'t running yet. Finish setting it up.</string>
+    <string name="problem_shizuku_settings">Shizuku won\'t start after a reboot, because it hasn\'t loaded flipx\'s settings.</string>
     <string name="problem_start">Shizuku is installed but not running. Open it and start it; it explains the one-time pairing.</string>
     <string name="problem_grant">Shizuku is running. Allow flipx to use it.</string>
     <string name="problem_watcher">The hinge watcher isn\'t running, so flips do nothing.</string>
     <string name="problem_home">flipx isn\'t your default home, so the home button won\'t follow the hinge.</string>
-    <string name="btn_install_shizuku">Install Shizuku</string>
+    <string name="btn_set_up_shizuku">Set up Shizuku</string>
     <string name="btn_open_shizuku">Open Shizuku</string>
     <string name="btn_grant">Grant permission</string>
     <string name="btn_bind">Start watcher</string>
     <string name="btn_stop">Stop watcher</string>
     <string name="btn_make_home">Make flipx the home</string>
+
+    <!-- Shizuku setup screen -->
+    <string name="shizuku_setup_header">Set up Shizuku</string>
+    <string name="shizuku_step_todo">○  %s</string>
+    <string name="shizuku_step_done">✓  %s</string>
+    <string name="shizuku_step_install">Install Shizuku-Next</string>
+    <string name="shizuku_step_usb">Turn on USB debugging</string>
+    <string name="shizuku_step_settings">Load flipx\'s settings for Shizuku</string>
+    <string name="shizuku_step_start">Pair and start Shizuku</string>
+    <string name="shizuku_step_allow">Allow flipx to use Shizuku</string>
+    <string name="shizuku_install_note">flipx downloads it from the developer\'s GitHub page (about 8 MB) and checks the developer\'s signature. Android may first ask you to let flipx install apps.</string>
+    <string name="shizuku_download">Download</string>
+    <string name="shizuku_downloading">Downloading… %d%%</string>
+    <string name="shizuku_download_retry">Try again</string>
+    <string name="shizuku_install">Install</string>
+    <string name="shizuku_download_failed">The download failed. Check your internet connection.</string>
+    <string name="shizuku_download_untrusted">The downloaded file isn\'t signed by Shizuku-Next\'s developer, so flipx deleted it.</string>
+    <string name="shizuku_developer_note">Developer options are off. In “About”, tap “Build number” seven times, then come back.</string>
+    <string name="shizuku_usb_note">Turn on “USB debugging” and leave it on. You don\'t need a cable; it lets Shizuku restart by itself.</string>
+    <string name="shizuku_open_settings">Open settings</string>
+    <string name="shizuku_settings_note">1. Tap the button below. It saves a settings file and opens Shizuku.\n2. Finish Shizuku\'s welcome steps, if it shows them.\n3. In Shizuku, open Settings (the gear) › Tools › Restore settings.\n4. Choose flipx-shizuku-settings.json, then tap Restore.\n\nCome back here afterwards; flipx checks that it worked. The file replaces all of Shizuku\'s settings. It makes Shizuku start on boot, restart after a crash, and turn wireless debugging off once it runs.</string>
+    <string name="shizuku_settings_save">Save the file and open Shizuku</string>
+    <string name="shizuku_settings_skip">Skip</string>
+    <string name="shizuku_settings_hint">In Shizuku: Settings › Tools › Restore settings</string>
+    <string name="shizuku_settings_missing">⚠ Shizuku hasn\'t loaded the file yet.\n\n%s</string>
+    <string name="shizuku_skip_message">Without these settings, Shizuku won\'t start by itself after a reboot, and flipx won\'t work until you start it. You can also turn on “Start on boot” in Shizuku yourself.</string>
+    <string name="shizuku_settings_failed">Couldn\'t save the file to Downloads.</string>
+    <string name="shizuku_start_note">Connect to Wi-Fi, then tap Start in Shizuku and follow its pairing steps.</string>
+    <string name="shizuku_allow_note">Shizuku is running. Allow flipx when it asks.</string>
+    <string name="shizuku_setup_finished">Shizuku is ready. After each reboot it needs Wi-Fi once to start.</string>
 
     <!-- Status screen -->
     <string name="status_header">Status</string>

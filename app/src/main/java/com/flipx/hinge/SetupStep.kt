@@ -1,40 +1,44 @@
 package com.flipx.hinge
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.view.View
 import android.widget.Toast
 import com.flipx.hinge.databinding.SetupProblemBinding
 
 /** What still keeps flipx from working, in the order to fix it, each with a one-tap fix. */
 enum class SetupStep(val text: Int, val button: Int) {
-    INSTALL_SHIZUKU(R.string.problem_install, R.string.btn_install_shizuku),
+    INSTALL_SHIZUKU(R.string.problem_install, R.string.btn_set_up_shizuku),
+    FINISH_SHIZUKU_SETUP(R.string.problem_setup, R.string.btn_set_up_shizuku),
     START_SHIZUKU(R.string.problem_start, R.string.btn_open_shizuku),
     GRANT_PERMISSION(R.string.problem_grant, R.string.btn_grant),
     START_WATCHER(R.string.problem_watcher, R.string.btn_bind),
-    MAKE_HOME(R.string.problem_home, R.string.btn_make_home);
+    MAKE_HOME(R.string.problem_home, R.string.btn_make_home),
+    LOAD_SHIZUKU_SETTINGS(R.string.problem_shizuku_settings, R.string.btn_set_up_shizuku);
 
     fun fix(activity: Activity) = when (this) {
-        INSTALL_SHIZUKU -> openStore(activity)
+        INSTALL_SHIZUKU, FINISH_SHIZUKU_SETUP, LOAD_SHIZUKU_SETTINGS ->
+            activity.startActivity(Intent(activity, ShizukuSetupActivity::class.java))
         START_SHIZUKU -> openShizuku(activity)
         GRANT_PERMISSION, START_WATCHER -> ShizukuBridge.tryBindOrRequest()
         MAKE_HOME -> makeHome(activity)
     }
 
     companion object {
-        private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
+        const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
 
         /** The first problem, or null if everything works. */
         fun next(ctx: Context): SetupStep? = when {
             !isShizukuInstalled(ctx) -> INSTALL_SHIZUKU
-            !ShizukuBridge.isShizukuAlive() -> START_SHIZUKU
+            !ShizukuBridge.isShizukuAlive() ->
+                if (Prefs.shizukuSetupActive(ctx)) FINISH_SHIZUKU_SETUP else START_SHIZUKU
             !ShizukuBridge.hasPermission() -> GRANT_PERMISSION
             !isWatching() -> START_WATCHER
             Launchers.currentHome(ctx) != ctx.packageName -> MAKE_HOME
+            !Prefs.shizukuSettingsSkipped(ctx) && needsSettings(ctx) -> LOAD_SHIZUKU_SETTINGS
             else -> null
         }
 
@@ -56,14 +60,21 @@ enum class SetupStep(val text: Int, val button: Int) {
             false
         }
 
-        fun openShizuku(activity: Activity) {
-            activity.packageManager.getLaunchIntentForPackage(SHIZUKU_PKG)?.let { activity.startActivity(it) }
+        /** Whether Shizuku-Next is installed but doesn't start on boot. */
+        fun needsSettings(ctx: Context): Boolean =
+            ShizukuDownload.isNextInstalled(ctx) && !startsOnBoot(ctx)
+
+        /** Shizuku-Next enables this receiver together with "Start on boot". */
+        fun startsOnBoot(ctx: Context): Boolean = try {
+            val receiver = ComponentName(SHIZUKU_PKG, "moe.shizuku.manager.receiver.BootCompleteReceiver")
+            ctx.packageManager.getComponentEnabledSetting(receiver) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } catch (_: IllegalArgumentException) { // not installed, or a version without it
+            false
         }
 
-        private fun openStore(activity: Activity) = try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$SHIZUKU_PKG")))
-        } catch (_: ActivityNotFoundException) {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app")))
+        fun openShizuku(activity: Activity) {
+            activity.packageManager.getLaunchIntentForPackage(SHIZUKU_PKG)?.let { activity.startActivity(it) }
         }
 
         private fun makeHome(activity: Activity) {

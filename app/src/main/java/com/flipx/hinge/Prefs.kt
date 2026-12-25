@@ -21,6 +21,8 @@ object Prefs {
     private const val KEY_TIMEOUT_OPEN = "timeout_open"
     private const val KEY_TIMEOUT_CLOSED = "timeout_closed"
     private const val KEY_TIMEOUT_ORIGINAL = "timeout_original"
+    private const val KEY_SHIZUKU_SETUP = "shizuku_setup_active"
+    private const val KEY_SHIZUKU_SETTINGS = "shizuku_settings_skipped"
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -113,6 +115,21 @@ object Prefs {
             .putInt(KEY_TIMEOUT_CLOSED, timeouts.closedMs)
             .putInt(KEY_TIMEOUT_ORIGINAL, timeouts.originalMs)
             .apply()
+    }
+
+    /** Whether the user started setting up Shizuku and hasn't got it working with flipx yet. */
+    fun shizukuSetupActive(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SHIZUKU_SETUP, false)
+
+    fun setShizukuSetupActive(ctx: Context, active: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SHIZUKU_SETUP, active).apply()
+    }
+
+    /** True unless the user is going through flipx's Shizuku setup and hasn't skipped its settings
+     *  file, so existing installs are never asked to replace their settings. */
+    fun shizukuSettingsSkipped(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SHIZUKU_SETTINGS, true)
+
+    fun setShizukuSettingsSkipped(ctx: Context, skipped: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SHIZUKU_SETTINGS, skipped).apply()
     }
 
     fun setSwitchRules(ctx: Context, rules: SwitchRules) {

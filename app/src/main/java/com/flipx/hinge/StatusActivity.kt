@@ -1,9 +1,11 @@
 package com.flipx.hinge
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import com.flipx.hinge.databinding.ActivityStatusBinding
 
 /** Setup details that are only interesting when something doesn't work. */
@@ -22,6 +24,9 @@ class StatusActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityStatusBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.btnSetUpShizuku.setOnClickListener {
+            startActivity(Intent(this, ShizukuSetupActivity::class.java))
+        }
         binding.btnOpenShizuku.setOnClickListener { SetupStep.openShizuku(this) }
         binding.btnStop.setOnClickListener {
             ShizukuBridge.unbind()
@@ -56,6 +61,8 @@ class StatusActivity : AppCompatActivity() {
             getString(if (Prefs.isHingeOpen(this)) R.string.hinge_open else R.string.hinge_closed)
         )
         binding.txtLast.text = getString(R.string.status_last, last)
+        binding.btnSetUpShizuku.isVisible =
+            !ShizukuBridge.isShizukuAlive() || SetupStep.needsSettings(this)
         binding.btnOpenShizuku.isEnabled = installed
         binding.btnStop.isEnabled = watching
     }

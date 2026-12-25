@@ -35,4 +35,7 @@ interface IUserService {
 
     /** The app's running accessibility service, or null. It hides remapped buttons from apps. */
     void setButtonBlocker(IButtonBlocker blocker) = 14;
+
+    /** Keeps Shizuku able to restart by itself. Called once, when its setup is finished. */
+    boolean prepareShizuku() = 15;
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets Android's installer read the downloaded Shizuku-Next. -->
+<paths>
+    <cache-path
+        name="shizuku"
+        path="shizuku/" />
+</paths>

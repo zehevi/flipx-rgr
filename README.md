@@ -13,35 +13,27 @@ The RG Rotate has a swivel hinge with a built-in Hall sensor. flipx listens for 
 
 ## Install — from scratch
 
-### 1. Install Shizuku
-
-Get it from the [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) or from [shizuku.rikka.app](https://shizuku.rikka.app).
-
-### 2. Start Shizuku
-
-Shizuku gives non-root apps shell-level access using ADB. There are two ways to start it; pick one.
-
-**Via Wireless Debugging (no PC needed after setup):**
-1. On the device: Settings → System → Developer options → enable **Wireless debugging**.
-2. Open Shizuku → **Start via Wireless debugging** → follow the on-screen pairing flow.
-3. To persist across reboots, grant Shizuku `WRITE_SECURE_SETTINGS` via ADB from a PC once:
-   ```
-   adb shell pm grant moe.shizuku.privileged.api android.permission.WRITE_SECURE_SETTINGS
-   ```
-   After that, Shizuku autostarts on every boot.
-
-**Via ADB (if you have a PC handy):**
-1. Connect the device by USB, enable USB debugging.
-2. Open Shizuku → **Start via ADB**, then on your PC:
-   ```
-   adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh
-   ```
-
-### 3. Install flipx
+### 1. Install flipx
 
 Grab the latest APK from the [Releases](https://github.com/jlgrimes/flipx/releases) page and sideload it (`adb install flipx-vX.Y.apk` or open the APK file on the device).
 
-### 4. Configure flipx
+### 2. Set up Shizuku
+
+Shizuku gives non-root apps shell-level access using ADB. Open flipx and tap **Set up Shizuku**; it walks you through these steps:
+
+1. **Install Shizuku-Next.** flipx downloads the latest [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) release from GitHub and checks that its developer signed it. Android asks before installing it.
+2. **Turn on USB debugging** and leave it on. No cable is needed.
+3. **Load flipx's settings for Shizuku.** flipx saves a settings file to Downloads; load it in Shizuku with **Settings › Tools › Restore settings**. flipx ticks this step once Shizuku has loaded it. Shizuku then starts on boot, restarts after a crash, and turns wireless debugging off once it is running.
+4. **Pair and start Shizuku**, following its own instructions.
+5. **Allow flipx** when Shizuku asks.
+
+After each reboot, Shizuku needs Wi-Fi once to start.
+
+With USB debugging on and TCP mode in use, other devices on your Wi-Fi can see the debugging port (5555). A new computer still needs your approval, so don't accept a debugging prompt you didn't expect.
+
+If Shizuku is already installed, flipx uses it as it is and never touches its settings. The [original Shizuku](https://shizuku.rikka.app) works too.
+
+### 3. Configure flipx
 
 Open flipx. The top line shows whether it's running. While something is missing, a box below it says what and has a button to fix it; work through those until it says "flipx is running". Tap the line for details.
 
@@ -55,7 +47,7 @@ Open flipx. The top line shows whether it's running. While something is missing,
 
 That's it. Press home or flip the hinge — flipx routes you to the right launcher based on hinge state.
 
-### 5. (Optional) Lock orientation to hinge state
+### 4. (Optional) Lock orientation to hinge state
 
 **Lock rotation to the hinge** hard-locks the display rotation based on hinge state:
 
@@ -66,13 +58,13 @@ That's it. Press home or flip the hinge — flipx routes you to the right launch
 
 The open rotation matches the device's physical pivoted orientation when the hinge is open. Default off — turn on if you want flipx to control rotation; leave off if you want apps + sensor to handle it.
 
-### 6. (Optional) Switch from inside other apps
+### 5. (Optional) Switch from inside other apps
 
 By default a flip only switches when you're already on one of your launchers. Turn on **Leave apps when flipping** and a flip will also leave whatever app you're in.
 
 Tap **Games and apps to leave alone** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
 
-### 7. (Optional) Use the function key
+### 6. (Optional) Use the function key
 
 Turn on **Use the function key** under **Features**, then choose what it does:
 
@@ -81,7 +73,7 @@ Turn on **Use the function key** under **Features**, then choose what it does:
 
 Without this setting, a long press makes Android replace flipx as your default home with a stock launcher. With it on, flipx takes the role straight back; you may see that launcher for a moment.
 
-### 8. (Optional) Remap L1, L2, R1 and R2 while closed
+### 7. (Optional) Remap L1, L2, R1 and R2 while closed
 
 Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for each button under **When closed**: the same choices as a short press of the function key. It starts with L1 as previous track and R1 as next track. **Normal button** leaves a button as it is.
 
@@ -90,11 +82,11 @@ Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for 
 - They only work while the screen is on, because the device switches its gamepad off with the screen.
 - Apps don't see the press of a remapped button. To hide it from them, flipx turns on its own accessibility service, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on. Turning the option off turns the service off too.
 
-### 9. (Optional) Set the screen timeout by hinge state
+### 8. (Optional) Set the screen timeout by hinge state
 
 Turn on **Set the screen timeout** under **Features** and pick a timeout under **When open** and **When closed**, for example 15 seconds closed and 10 minutes open. The choices are the ones Android's own display settings offer. Every flip then changes Android's screen timeout; turning the option off puts back the timeout you had before.
 
-### 10. (Important) Turn off other "launcher mode" toggles
+### 9. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. flipx needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 

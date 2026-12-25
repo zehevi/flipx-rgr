@@ -223,6 +223,15 @@ class HingeUserService : IUserService.Stub {
         shoulderActions.execute { runKeyAction(action) }
     }
 
+    /** Shizuku restarts over the local ADB port, which closes if USB debugging is off, and only
+     *  if battery optimization lets it run. */
+    override fun prepareShizuku(): Boolean {
+        val usb = runShell("/system/bin/settings", "put", "global", "adb_enabled", "1") != null
+        val battery = runShell("/system/bin/cmd", "deviceidle", "whitelist", "+$SHIZUKU_PKG") != null
+        Log.i(TAG, "Shizuku prepared: usb debugging=$usb battery=$battery")
+        return usb && battery
+    }
+
     override fun setScreenTimeouts(enabled: Boolean, openMs: Int, closedMs: Int, originalMs: Int) {
         val old = screenTimeouts
         val new = ScreenTimeouts(enabled, openMs, closedMs, originalMs)
@@ -614,6 +623,7 @@ class HingeUserService : IUserService.Stub {
     companion object {
         private const val TAG = "FlipxHinge"
         private const val FLIPX_PKG = "com.flipx.hinge"
+        private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
 
         private val FOREGROUND = Regex("""(?:mCurrentFocus|mFocusedApp)=\S+\{[^}]*\bu\d+\s+(\S+?)/""")
         private val FOCUSED_APP = Regex("""mFocusedApp=\S+\{[^}]*\bu\d+\s+(\S+?)/""")

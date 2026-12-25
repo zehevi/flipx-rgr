@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -26,7 +26,7 @@ Release builds are deliberately signed with the debug keystore so they upgrade d
 
 The code runs in two processes with different uids, and most of the design follows from that:
 
-- **App process** (normal uid): `MainActivity` (settings, grouped by hinge position), `StatusActivity` (setup details), `SetupStep` (what's missing and how to fix it, shared by both), `HomeRouterActivity` (the HOME activity), `ButtonBlocker` (accessibility service), `HingeReceiver`, `BootReceiver`, `ShizukuBridge` (binds the daemon), `Prefs`.
+- **App process** (normal uid): `MainActivity` (settings, grouped by hinge position), `StatusActivity` (setup details), `SetupStep` (what's missing and how to fix it, shared by both), `ShizukuSetupActivity` (installs and sets up Shizuku-Next), `HomeRouterActivity` (the HOME activity), `ButtonBlocker` (accessibility service), `HingeReceiver`, `BootReceiver`, `ShizukuBridge` (binds the daemon), `Prefs`.
 - **Daemon** (`HingeUserService`, shell uid): a Shizuku UserService with `daemon(true)`, so it outlives the app process. It cannot read `Prefs`; its configuration lives in in-memory fields that the app pushes over AIDL (`IUserService.aidl`). It does its work by spawning shell tools (`getevent`, `am`, `wm`, `cmd role`, `dumpsys`).
 
 Flow on a hinge flip:
@@ -51,6 +51,8 @@ Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3`
 - **A new daemon setting needs three pieces:** a `Prefs` entry, an AIDL setter, and calls to that setter both when the user changes it and in `ShizukuBridge.onServiceConnected`, which resyncs a fresh daemon.
 - Don't send the app a broadcast and wait for it (`writeState`) inside an AIDL call. The app calls from its main thread, which also has to run the receiver.
 - AIDL methods have explicit transaction ids. Give new methods a new id, and leave `destroy() = 16777114` alone, since Shizuku reserves it.
+- `ShizukuDownload` only accepts an APK signed with Shizuku-Next's certificate, which is pinned in the code. Shizuku gets shell access, so never loosen that check.
+- `ShizukuSettingsFile` follows the format of `SettingsBackup` in Shizuku-Next's source. Restoring a file there replaces all settings, so only offer it for installs that flipx started. To check a change safely, load the file in Shizuku and cancel at the confirmation, which shows how many settings it read.
 - Releases bump `versionCode` and `versionName` in `app/build.gradle.kts`.
 - `FlipxApp` reconnects to the daemon on every process start, but binding is asynchronous, so `ShizukuBridge.service` is still null for the first home press in a new process. Keep the `startActivity` fallback in `HomeRouterActivity` working.
 - Only the UI (`MainActivity`, `SetupStep`) may call `tryBindOrRequest`, which can show the permission prompt. Background code uses `bindIfPermitted`.
