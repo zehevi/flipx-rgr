@@ -1,0 +1,83 @@
+package com.flipx.hinge
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.view.View
+import android.widget.Toast
+import com.flipx.hinge.databinding.SetupProblemBinding
+
+/** What still keeps flipx from working, in the order to fix it, each with a one-tap fix. */
+enum class SetupStep(val text: Int, val button: Int) {
+    INSTALL_SHIZUKU(R.string.problem_install, R.string.btn_install_shizuku),
+    START_SHIZUKU(R.string.problem_start, R.string.btn_open_shizuku),
+    GRANT_PERMISSION(R.string.problem_grant, R.string.btn_grant),
+    START_WATCHER(R.string.problem_watcher, R.string.btn_bind),
+    MAKE_HOME(R.string.problem_home, R.string.btn_make_home);
+
+    fun fix(activity: Activity) = when (this) {
+        INSTALL_SHIZUKU -> openStore(activity)
+        START_SHIZUKU -> openShizuku(activity)
+        GRANT_PERMISSION, START_WATCHER -> ShizukuBridge.tryBindOrRequest()
+        MAKE_HOME -> makeHome(activity)
+    }
+
+    companion object {
+        private const val SHIZUKU_PKG = "moe.shizuku.privileged.api"
+
+        /** The first problem, or null if everything works. */
+        fun next(ctx: Context): SetupStep? = when {
+            !isShizukuInstalled(ctx) -> INSTALL_SHIZUKU
+            !ShizukuBridge.isShizukuAlive() -> START_SHIZUKU
+            !ShizukuBridge.hasPermission() -> GRANT_PERMISSION
+            !isWatching() -> START_WATCHER
+            Launchers.currentHome(ctx) != ctx.packageName -> MAKE_HOME
+            else -> null
+        }
+
+        fun show(step: SetupStep?, box: SetupProblemBinding, activity: Activity) {
+            box.root.visibility = if (step == null) View.GONE else View.VISIBLE
+            if (step == null) return
+            box.text.setText(step.text)
+            box.button.setText(step.button)
+            box.button.setOnClickListener { step.fix(activity) }
+        }
+
+        fun isWatching(): Boolean =
+            runCatching { ShizukuBridge.service?.isRunning }.getOrNull() ?: false
+
+        fun isShizukuInstalled(ctx: Context): Boolean = try {
+            ctx.packageManager.getPackageInfo(SHIZUKU_PKG, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+
+        fun openShizuku(activity: Activity) {
+            activity.packageManager.getLaunchIntentForPackage(SHIZUKU_PKG)?.let { activity.startActivity(it) }
+        }
+
+        private fun openStore(activity: Activity) = try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$SHIZUKU_PKG")))
+        } catch (_: ActivityNotFoundException) {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app")))
+        }
+
+        private fun makeHome(activity: Activity) {
+            val svc = ShizukuBridge.service ?: return
+            Thread {
+                val ok = runCatching { svc.setHomeHolder(activity.packageName) }.getOrDefault(false)
+                activity.runOnUiThread {
+                    Toast.makeText(
+                        activity,
+                        if (ok) "flipx is now the default home" else "Failed to set home — check logcat",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }.start()
+        }
+    }
+}

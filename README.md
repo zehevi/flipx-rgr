@@ -43,13 +43,13 @@ Grab the latest APK from the [Releases](https://github.com/jlgrimes/flipx/releas
 
 ### 4. Configure flipx
 
-Open flipx. The main screen is a status panel with sequential gates — work through them top to bottom.
+Open flipx. The top line shows whether it's running. While something is missing, a box below it says what and has a button to fix it; work through those until it says "flipx is running". Tap the line for details.
 
-1. **Grant Shizuku permission** — flipx will prompt; tap Grant.
-2. **Bind the watcher** — tap *Start watcher*. "Watcher active: yes" appears in the status block when it's running.
+1. **Grant Shizuku permission** — flipx will prompt; allow it.
+2. **Start the watcher** — this happens by itself; if not, tap *Start watcher*.
 3. **Pick your launchers:**
-   - **On hinge OPEN, route home to:** your gaming launcher (e.g. ES-DE).
-   - **On hinge CLOSE, route home to:** your everyday launcher (e.g. the stock Anbernic launcher).
+   - **When open → Launcher:** your gaming launcher (e.g. ES-DE).
+   - **When closed → Launcher:** your everyday launcher (e.g. the stock Anbernic launcher).
    - The picker shows every installed app that declares `category.HOME`. If an app you want isn't there, it doesn't qualify as a launcher and can't be routed to.
 4. **Make flipx the default home** — tap **"Make flipx the home"**. Silent (no system chooser dialog) because it goes through Shizuku.
 
@@ -57,7 +57,7 @@ That's it. Press home or flip the hinge — flipx routes you to the right launch
 
 ### 5. (Optional) Lock orientation to hinge state
 
-flipx has a toggle in the **Rotation** section that hard-locks the display rotation based on hinge state:
+**Lock rotation to the hinge** hard-locks the display rotation based on hinge state:
 
 | Toggle | Hinge close | Hinge open |
 |--------|-------------|------------|
@@ -68,13 +68,13 @@ The open rotation matches the device's physical pivoted orientation when the hin
 
 ### 6. (Optional) Switch from inside other apps
 
-By default a flip only switches when you're already on one of your launchers. Turn on **Go to the launcher from any app** in the **Flipping inside apps** section and a flip will also leave whatever app you're in.
+By default a flip only switches when you're already on one of your launchers. Turn on **Leave apps when flipping** and a flip will also leave whatever app you're in.
 
-Tap **Choose apps to stay in** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
+Tap **Apps to stay in** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
 
 ### 7. (Optional) Use the function key
 
-Turn on **Use the function key** and choose what it does:
+Turn on **Use the function key** under **Features**, then choose what it does:
 
 - **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, or go to your launcher.
 - **Long press**: open an app, or go to your launcher.
@@ -83,7 +83,7 @@ Without this setting, a long press makes Android replace flipx as your default h
 
 ### 8. (Optional) Set the screen timeout by hinge state
 
-Turn on **Set the screen timeout by hinge state** and pick a timeout for each position, for example 15 seconds closed and 10 minutes open. The choices are the ones Android's own display settings offer. Every flip then changes Android's screen timeout; turning the option off puts back the timeout you had before.
+Turn on **Set the screen timeout** under **Features** and pick a timeout under **When open** and **When closed**, for example 15 seconds closed and 10 minutes open. The choices are the ones Android's own display settings offer. Every flip then changes Android's screen timeout; turning the option off puts back the timeout you had before.
 
 ### 9. (Important) Turn off other "launcher mode" toggles
 
@@ -136,7 +136,7 @@ state := open via receiver
 foreground=<pkg> onLauncher=true ...
 launched via Shizuku: <component>
 ```
-If `state := ... via receiver` is missing, make sure you installed the latest APK and that the Shizuku daemon was restarted to pick up the new code (toggle Start/Stop watcher in flipx).
+If `state := ... via receiver` is missing, make sure you installed the latest APK and that the Shizuku daemon was restarted to pick up the new code (in flipx, tap **Status**, then stop and start the watcher).
 
 **I want to use a launcher that doesn't show up in the picker.**
 flipx's picker only lists apps that declare `category.HOME`. Apps like ES-DE only declare it when their internal "launcher mode" is enabled — turn that on in ES-DE settings first, then reopen the picker.

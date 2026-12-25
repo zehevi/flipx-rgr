@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">flipx</string>
-    <string name="subtitle">Hinge → routes the home button</string>
 
-    <string name="prereq_header">Prerequisite</string>
-    <string name="status_header">Status</string>
-    <string name="launcher_header">Routing</string>
-    <string name="home_role_header">Default home</string>
-
-    <string name="prereq_body">flipx requires Shizuku to run. Shizuku is a free third-party service that grants flipx the shell-level access it needs to read the hinge\'s input device. It does not require root.</string>
-    <string name="prereq_body_start">Shizuku is installed but not currently running. Open Shizuku and start it (the app explains the one-time ADB pairing flow).</string>
-    <string name="prereq_body_grant">Shizuku is running. Grant flipx permission to use it.</string>
-    <string name="prereq_body_bind">Ready. Tap to start the hinge watcher.</string>
-    <string name="prereq_body_ready">Watcher is active. Pick your launchers below, then tap \"Make flipx the home\".</string>
-
+    <!-- Status line and setup problems -->
+    <string name="status_ok">✓ flipx is running</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_problem">⚠ flipx needs setup</string>
+    <string name="status_more">Status</string>
+    <string name="problem_install">flipx needs Shizuku, a free app that lets it read the hinge without root.</string>
+    <string name="problem_start">Shizuku is installed but not running. Open it and start it; it explains the one-time pairing.</string>
+    <string name="problem_grant">Shizuku is running. Allow flipx to use it.</string>
+    <string name="problem_watcher">The hinge watcher isn\'t running, so flips do nothing.</string>
+    <string name="problem_home">flipx isn\'t your default home, so the home button won\'t follow the hinge.</string>
     <string name="btn_install_shizuku">Install Shizuku</string>
     <string name="btn_open_shizuku">Open Shizuku</string>
     <string name="btn_grant">Grant permission</string>
@@ -21,26 +19,40 @@
     <string name="btn_stop">Stop watcher</string>
     <string name="btn_make_home">Make flipx the home</string>
 
-    <string name="launcher_open_label">On hinge OPEN, route home to:</string>
-    <string name="launcher_close_label">On hinge CLOSE, route home to:</string>
-    <string name="launcher_picker_title">Choose launcher</string>
-    <string name="launcher_none">(none — open flipx UI)</string>
-    <string name="home_role_note">Tip: if ES-DE has a \"launcher mode\" QS tile, turn it OFF — flipx should be the only app holding the HOME role.</string>
+    <!-- Status screen -->
+    <string name="status_header">Status</string>
+    <string name="status_installed">Shizuku installed: %s</string>
+    <string name="status_running">Shizuku running: %s</string>
+    <string name="status_permission">Permission granted: %s</string>
+    <string name="status_watcher">Watcher active: %s</string>
+    <string name="status_home">Default home: %s</string>
+    <string name="status_hinge">Hinge: %s</string>
+    <string name="status_last">Last event: %s</string>
+    <string name="yes">yes</string>
+    <string name="no">no</string>
+    <string name="hinge_open">open</string>
+    <string name="hinge_closed">closed</string>
+    <string name="home_role_note">Tip: if ES-DE has a \"launcher mode\" quick settings tile, turn it off. Only flipx should be the default home.</string>
 
-    <string name="apps_header">Flipping inside apps</string>
-    <string name="apps_label">Go to the launcher from any app</string>
-    <string name="apps_note">When on: flipping the hinge leaves the app you\'re in and opens the launcher, except in the apps you choose to stay in. Emulators flipx recognizes are already chosen. When off: flipping only switches between launchers.</string>
-    <string name="btn_stay_apps">Choose apps to stay in</string>
-    <string name="stay_apps_title">Stay in these apps</string>
+    <!-- Main screen -->
+    <string name="open_header">When open</string>
+    <string name="closed_header">When closed</string>
+    <string name="always_header">Always</string>
+    <string name="features_header">Features</string>
 
-    <string name="key_header">Function key</string>
+    <string name="launcher_label">Launcher</string>
+    <string name="launcher_open_title">Launcher when open</string>
+    <string name="launcher_closed_title">Launcher when closed</string>
+    <string name="launcher_none">None (home opens flipx)</string>
+
+    <string name="key_short_label">Function key, short press</string>
+    <string name="key_short_open_title">Short press when open</string>
+    <string name="key_short_closed_title">Short press when closed</string>
+    <string name="key_long_label">Function key, long press</string>
     <string name="key_label">Use the function key</string>
-    <string name="key_short_open_label">Short press, hinge open</string>
-    <string name="key_short_closed_label">Short press, hinge closed</string>
-    <string name="key_long_label">Long press</string>
-    <string name="key_note">A long press normally replaces your default home with a stock launcher. When this is on, flipx takes the home role back, so that launcher may flash up briefly.</string>
+    <string name="key_note">After a long press, a stock launcher may flash up briefly</string>
     <string name="key_app_title">Choose app</string>
-    <string name="key_action_none">Do nothing</string>
+    <string name="key_action_none">Nothing</string>
     <string name="key_action_home">Go to your launcher</string>
     <string name="key_action_play_pause">Play / pause</string>
     <string name="key_action_stop">Stop music</string>
@@ -48,14 +60,16 @@
     <string name="key_action_previous">Previous track</string>
     <string name="key_action_app">Open an app…</string>
 
-    <string name="rotation_header">Rotation</string>
-    <string name="rotation_label">Lock orientation to hinge state</string>
-    <string name="rotation_note">When on: closing the hinge locks landscape; opening the hinge locks 90° counter-clockwise of that. Both directions stay locked so routed apps don\'t auto-rotate. When off, flipx never touches rotation.</string>
+    <string name="timeout_label">Screen timeout</string>
+    <string name="timeout_open_title">Screen timeout when open</string>
+    <string name="timeout_closed_title">Screen timeout when closed</string>
+    <string name="timeout_feature_label">Set the screen timeout</string>
+    <string name="timeout_note">Turning this off puts back your previous timeout</string>
 
-    <string name="timeout_header">Screen timeout</string>
-    <string name="timeout_label">Set the screen timeout by hinge state</string>
-    <string name="timeout_open_label">Screen timeout, hinge open</string>
-    <string name="timeout_closed_label">Screen timeout, hinge closed</string>
-    <string name="timeout_unset">Not set</string>
-    <string name="timeout_note">When on: each flip changes Android\'s screen timeout to the one you picked. Turning this off puts back the timeout you had before.</string>
+    <string name="leave_apps_label">Leave apps when flipping</string>
+    <string name="leave_apps_note">When off, a flip only switches between launchers</string>
+    <string name="stay_apps_label">Apps to stay in</string>
+
+    <string name="rotation_label">Lock rotation to the hinge</string>
+    <string name="rotation_note">Keeps apps from rotating on their own</string>
 </resources>

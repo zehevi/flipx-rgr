@@ -36,8 +36,15 @@ object Launchers {
             .toList()
     }
 
+    /** The package that gets the home button, or "" if Android would ask which one to use. */
+    fun currentHome(ctx: Context): String {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return ctx.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName?.takeIf { it != "android" }.orEmpty()
+    }
+
     fun labelFor(ctx: Context, pkg: String): String {
-        if (pkg.isEmpty()) return "(not set)"
+        if (pkg.isEmpty()) return "Not set"
         return try {
             ctx.packageManager.getApplicationLabel(
                 ctx.packageManager.getApplicationInfo(pkg, 0)

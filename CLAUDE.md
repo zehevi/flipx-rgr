@@ -26,7 +26,7 @@ Release builds are deliberately signed with the debug keystore so they upgrade d
 
 The code runs in two processes with different uids, and most of the design follows from that:
 
-- **App process** (normal uid): `MainActivity` (setup UI), `HomeRouterActivity` (the HOME activity), `HingeReceiver`, `BootReceiver`, `ShizukuBridge` (binds the daemon), `Prefs`.
+- **App process** (normal uid): `MainActivity` (settings, grouped by hinge position), `StatusActivity` (setup details), `SetupStep` (what's missing and how to fix it, shared by both), `HomeRouterActivity` (the HOME activity), `HingeReceiver`, `BootReceiver`, `ShizukuBridge` (binds the daemon), `Prefs`.
 - **Daemon** (`HingeUserService`, shell uid): a Shizuku UserService with `daemon(true)`, so it outlives the app process. It cannot read `Prefs`; its configuration lives in in-memory fields that the app pushes over AIDL (`IUserService.aidl`). It does its work by spawning shell tools (`getevent`, `am`, `wm`, `cmd role`, `dumpsys`).
 
 Flow on a hinge flip:
@@ -50,7 +50,7 @@ Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): the OEM key
 - AIDL methods have explicit transaction ids. Give new methods a new id, and leave `destroy() = 16777114` alone, since Shizuku reserves it.
 - Releases bump `versionCode` and `versionName` in `app/build.gradle.kts`.
 - `FlipxApp` reconnects to the daemon on every process start, but binding is asynchronous, so `ShizukuBridge.service` is still null for the first home press in a new process. Keep the `startActivity` fallback in `HomeRouterActivity` working.
-- Only `MainActivity` may call `tryBindOrRequest`, which can show the permission prompt. Background code uses `bindIfPermitted`.
+- Only the UI (`MainActivity`, `SetupStep`) may call `tryBindOrRequest`, which can show the permission prompt. Background code uses `bindIfPermitted`.
 - `onServiceConnected` re-sends every setting on each reconnect, so daemon setters must be harmless when repeated.
 
 ## Device findings (already investigated)

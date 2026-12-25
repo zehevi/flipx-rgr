@@ -32,6 +32,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".StatusActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
         <!-- The HOME proxy. Transparent, no history, no recents. Routes each home press
              to the configured target launcher based on current hinge state. -->
         <activity
