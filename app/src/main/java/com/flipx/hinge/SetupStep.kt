@@ -84,7 +84,7 @@ enum class SetupStep(val text: Int, val button: Int) {
                 activity.runOnUiThread {
                     Toast.makeText(
                         activity,
-                        if (ok) "flipx is now the default home" else "Failed to set home — check logcat",
+                        if (ok) "Flipx-rgr is now the default home" else "Failed to set home — check logcat",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
