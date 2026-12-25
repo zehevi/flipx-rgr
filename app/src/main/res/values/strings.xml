@@ -58,6 +58,8 @@
     <string name="key_action_stop">Stop music</string>
     <string name="key_action_next">Next track</string>
     <string name="key_action_previous">Previous track</string>
+    <string name="key_action_forward_10">Forward 10 seconds</string>
+    <string name="key_action_back_10">Back 10 seconds</string>
     <string name="key_action_app">Open an app…</string>
 
     <string name="l1_label">L1 button</string>

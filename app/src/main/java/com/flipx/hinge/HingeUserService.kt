@@ -1,5 +1,6 @@
 package com.flipx.hinge
 
+import android.content.Context
 import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
@@ -12,7 +13,11 @@ import kotlin.system.exitProcess
 class HingeUserService : IUserService.Stub {
 
     constructor()
-    constructor(@Suppress("UNUSED_PARAMETER") context: android.content.Context) : this()
+    constructor(context: Context) : this() {
+        mediaJump = MediaJump(context)
+    }
+
+    private var mediaJump: MediaJump? = null
 
     @Volatile private var watcherThread: Thread? = null
     @Volatile private var watcherProcess: Process? = null
@@ -249,7 +254,14 @@ class HingeUserService : IUserService.Stub {
             KeyAction.Type.PLAY_PAUSE -> mediaKey("PLAY_PAUSE")
             KeyAction.Type.NEXT -> mediaKey("NEXT")
             KeyAction.Type.PREVIOUS -> mediaKey("PREVIOUS")
+            KeyAction.Type.FORWARD_10 -> jump(JUMP_MS, "FAST_FORWARD")
+            KeyAction.Type.BACK_10 -> jump(-JUMP_MS, "REWIND")
         }
+    }
+
+    /** Few music apps handle the rewind and fast-forward keys, so they're only the fallback. */
+    private fun jump(deltaMs: Long, fallbackKey: String) {
+        if (mediaJump?.by(deltaMs) != true) mediaKey(fallbackKey)
     }
 
     /** Not "cmd media_session dispatch": on Android 12 it throws "packageName may not be empty". */
@@ -611,6 +623,8 @@ class HingeUserService : IUserService.Stub {
         private const val EVENT_DEVICE = "/dev/input/event2"
         private const val KEY_F12 = 0x58
         private const val KEY_F9  = 0x43
+
+        private const val JUMP_MS = 10_000L
 
         private const val SENSOR_POLL_MS = 300L
         private const val SENSOR_SETTLE_MS = 200L

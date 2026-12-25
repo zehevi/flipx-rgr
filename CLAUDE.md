@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -66,5 +66,6 @@ Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3`
 - **Launch targets through their LAUNCHER intent, not HOME.** ES-DE's HOME activity reloads on every launch, while its LAUNCHER activity stays warm. HOME is only the fallback for launchers with no LAUNCHER entry.
 - **ES-DE's 648×720 letterbox cannot be fixed without root.** `wm set-ignore-orientation-request`, `policy_control immersive.full`, `am compat` overrides and alternative intent routing were all tried and have no effect on this build.
 - Shell commands that are broken or missing on this Android 12 build: `cmd media_session dispatch` (use `input keyevent KEYCODE_MEDIA_*`) and `cmd role get-role-holders` (use `cmd package resolve-activity` for HOME).
+- The daemon isn't a normal app process, so some Android services aren't set up in it. `MediaSessionManager` crashes there until `MediaJump.initMediaServices` has run. Create such services lazily: an exception in the `HingeUserService` constructor means no daemon at all.
 - The event device, key codes and rotation values (closed = 1, open = 0) are hard-coded for this device on purpose. `hinge-findings.md` has the reverse-engineering trail. Linux `KEY_F9` (scancode 67) appears as Android `KEYCODE_F8` in logs.
 - With the rotation toggle on, both hinge directions are locked. The doc comments in `IUserService.aidl` (open = free rotation) and `Prefs.kt` (open = portrait) describe older versions; `HingeUserService.applyRotation` is correct.

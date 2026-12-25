@@ -10,6 +10,8 @@ data class KeyAction(val type: Type, val pkg: String = "") {
         STOP("stop"),
         NEXT("next"),
         PREVIOUS("previous"),
+        FORWARD_10("forward-10"),
+        BACK_10("back-10"),
         APP("app"),
     }
 

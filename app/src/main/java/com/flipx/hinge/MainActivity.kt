@@ -280,6 +280,8 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         KeyAction.Type.STOP -> R.string.key_action_stop
         KeyAction.Type.NEXT -> R.string.key_action_next
         KeyAction.Type.PREVIOUS -> R.string.key_action_previous
+        KeyAction.Type.FORWARD_10 -> R.string.key_action_forward_10
+        KeyAction.Type.BACK_10 -> R.string.key_action_back_10
         KeyAction.Type.APP -> R.string.key_action_app
     }
 
@@ -353,7 +355,9 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
         private val PRESS_ACTIONS = listOf(
             KeyAction.Type.APP, KeyAction.Type.PLAY_PAUSE, KeyAction.Type.STOP,
-            KeyAction.Type.NEXT, KeyAction.Type.PREVIOUS, KeyAction.Type.HOME, KeyAction.Type.NONE,
+            KeyAction.Type.NEXT, KeyAction.Type.PREVIOUS,
+            KeyAction.Type.FORWARD_10, KeyAction.Type.BACK_10,
+            KeyAction.Type.HOME, KeyAction.Type.NONE,
         )
         private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOME)
     }

@@ -76,7 +76,7 @@ Tap **Games and apps to leave alone** to pick the exceptions. Common emulators a
 
 Turn on **Use the function key** under **Features**, then choose what it does:
 
-- **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, or go to your launcher.
+- **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, or go to your launcher. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
 - **Long press**: open an app, or go to your launcher.
 
 Without this setting, a long press makes Android replace flipx as your default home with a stock launcher. With it on, flipx takes the role straight back; you may see that launcher for a moment.
