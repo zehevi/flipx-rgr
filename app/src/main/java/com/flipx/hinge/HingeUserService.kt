@@ -260,6 +260,14 @@ class HingeUserService : IUserService.Stub {
         runWm("user-rotation", "lock", rotation.toString())
     }
 
+    /** Before [applyRotation], or the screen turns the right way and back again. */
+    private fun correctOemRotation(isOpen: Boolean) {
+        val current = runShell("/system/bin/settings", "get", "system", OemRotation.KEY)
+        val value = OemRotation.correction(current, isOpen) ?: return
+        runShell("/system/bin/settings", "put", "system", OemRotation.KEY, value.toString())
+        Log.i(TAG, "OEM rotation override: $current -> $value")
+    }
+
     private fun runWm(vararg args: String) {
         try {
             val proc = ProcessBuilder("/system/bin/wm", *args)
@@ -402,7 +410,10 @@ class HingeUserService : IUserService.Stub {
         lastEvent = "${System.currentTimeMillis()} $action ($source)"
 
         writeState(isOpen)
-        if (orientationLockEnabled) applyRotation(isOpen)
+        if (orientationLockEnabled) {
+            correctOemRotation(isOpen)
+            applyRotation(isOpen)
+        }
         broadcast(action)
         owedSwitch.onFlip(switchedNow = maybeAutoSwitch())
         // After the switch, so it doesn't delay it.

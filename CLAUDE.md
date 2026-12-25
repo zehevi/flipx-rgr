@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -57,6 +57,7 @@ Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): the OEM key
 
 - **Read the foreground app from `dumpsys window displays`, never plain `dumpsys window`.** The plain dump starts with a snapshot of the last ANR, kept for two hours, whose stale focus lines match first and make auto-switch fire inside other apps.
 - **A `KEY_F12` release while the screen is off is not an opening.** Linux releases held keys on every suspend, so a closed hinge "opens" on suspend and "closes" on resume. That release often aborts the suspend, and then the key stays released while the hinge is closed: a later real opening sends no event, and `getevent -p` reads "open". `HingeUserService.watchSensor` covers that case by watching the `GPIO KEY HALL` count in `/proc/interrupts`. The true position is in `/sys/devices/platform/gpio-keys/hall_status`, but shell can't read it.
+- **The system setting `default_orientation` overrides `wm user-rotation`** (2 = landscape, 3 = portrait, for every app). The OEM updates it only on hinge key events, so when the key is stuck it goes stale and an opened device stays in landscape. `OemRotation` corrects it on each flip while the rotation lock is on.
 - **Launch targets through their LAUNCHER intent, not HOME.** ES-DE's HOME activity reloads on every launch, while its LAUNCHER activity stays warm. HOME is only the fallback for launchers with no LAUNCHER entry.
 - **ES-DE's 648×720 letterbox cannot be fixed without root.** `wm set-ignore-orientation-request`, `policy_control immersive.full`, `am compat` overrides and alternative intent routing were all tried and have no effect on this build.
 - Shell commands that are broken or missing on this Android 12 build: `cmd media_session dispatch` (use `input keyevent KEYCODE_MEDIA_*`) and `cmd role get-role-holders` (use `cmd package resolve-activity` for HOME).
