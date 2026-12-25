@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         setContentView(binding.root)
 
         ShizukuBridge.listener = this
-        ShizukuBridge.init(applicationContext)
+        if (ShizukuBridge.service == null) ShizukuBridge.tryBindOrRequest()
 
         binding.btnStop.setOnClickListener { ShizukuBridge.unbind() }
         binding.txtLauncherOpen.setOnClickListener { pickLauncher(true) }

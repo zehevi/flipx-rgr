@@ -75,7 +75,8 @@ If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**.
 ```
 [hinge Hall sensor]
          │  (KEY_F12 press = closed, release = open;
-         │   KEY_F9 press = wake-from-sleep open)
+         │   KEY_F9 press = wake-from-sleep open;
+         │   KEY_F12 changes caused by the device sleeping are ignored)
          ▼
 /dev/input/event2  (gpio-keys, kernel input device)
          │

@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 18
+    private const val SERVICE_VERSION = 23
 
     @Volatile var service: IUserService? = null
         private set
@@ -82,14 +82,20 @@ object ShizukuBridge {
         }
     }
 
+    /** Called once per process, from [FlipxApp]. */
     fun init(context: Context) {
         appCtx = context.applicationContext
         Shizuku.addRequestPermissionResultListener(permListener)
-        Shizuku.addBinderReceivedListenerSticky { tryBindOrRequest() }
+        Shizuku.addBinderReceivedListenerSticky { bindIfPermitted() }
         Shizuku.addBinderDeadListener {
             service = null
             listener?.onDisconnected()
         }
+    }
+
+    /** For background callers: never shows the permission prompt. */
+    fun bindIfPermitted() {
+        if (hasPermission()) bind()
     }
 
     fun tryBindOrRequest() {

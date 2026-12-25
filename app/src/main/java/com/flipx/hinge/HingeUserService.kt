@@ -1,8 +1,11 @@
 package com.flipx.hinge
 
+import android.os.SystemClock
 import android.util.Log
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
+import kotlin.system.exitProcess
 
 class HingeUserService : IUserService.Stub {
 
@@ -11,29 +14,57 @@ class HingeUserService : IUserService.Stub {
 
     @Volatile private var watcherThread: Thread? = null
     @Volatile private var watcherProcess: Process? = null
+    @Volatile private var appWatcherProcess: Process? = null
     @Volatile private var lastEvent: String = "none"
     @Volatile private var openLauncherPkg: String = ""
     @Volatile private var closeLauncherPkg: String = ""
 
     @Volatile private var orientationLockEnabled: Boolean = false
-    @Volatile private var currentlyOpen: Boolean = true  // best-effort cache of last seen state
+    private val hinge = HingeKeys()
+    private val currentlyOpen get() = hinge.isOpen
+    private var sensorWatcher: Thread? = null
+
+    /** Guards [hinge], [sensorWatcher] and [owedSwitch], and keeps a flip's whole sequence
+     *  (save state, then switch) ahead of any reaction to the app that comes to the front next. */
+    private val lock = Any()
+    private val owedSwitch = OwedSwitch()
 
     override fun destroy() {
         stopWatch()
+        // Shizuku expects this; otherwise every update leaves an idle daemon behind.
+        exitProcess(0)
     }
 
     override fun startWatch() {
         if (watcherThread != null) return
-        val t = Thread({ runWatcher() }, "flipx-hinge-watcher")
+        // Flips made while no daemon was running were missed, so start from the real position.
+        val initiallyOpen = readHingeOpen()
+        if (initiallyOpen != null) synchronized(lock) { hinge.reset(initiallyOpen) }
+        val t = Thread({
+            // Not on the caller's thread: this waits for the app's main thread to handle a
+            // broadcast, and that thread is the one blocked calling us.
+            if (initiallyOpen != null) synchronized(lock) { writeState(initiallyOpen) }
+            runWatcher()
+        }, "flipx-hinge-watcher")
         t.isDaemon = true
         watcherThread = t
         t.start()
-        Log.i(TAG, "watcher started")
+        Thread({ runAppWatcher() }, "flipx-app-watcher").apply { isDaemon = true }.start()
+        Log.i(TAG, "watcher started, hinge open=$initiallyOpen")
     }
+
+    /** The hinge's position right now, or null if it can't be read. "getevent -p" lists the
+     *  device's keys and marks held ones with "*"; KEY_F12 is held while the hinge is closed. */
+    private fun readHingeOpen(): Boolean? =
+        runShell("/system/bin/getevent", "-p", EVENT_DEVICE)
+            ?.let { HINGE_KEY.find(it) }
+            ?.let { it.groupValues[1] != "*" }
 
     override fun stopWatch() {
         watcherProcess?.destroy()
         watcherProcess = null
+        appWatcherProcess?.destroy()
+        appWatcherProcess = null
         watcherThread = null
         Log.i(TAG, "watcher stopped")
     }
@@ -60,13 +91,8 @@ class HingeUserService : IUserService.Stub {
 
     override fun currentHomeHolder(): String {
         return try {
-            val proc = ProcessBuilder(
-                "/system/bin/cmd", "role", "get-role-holders",
-                "android.app.role.HOME"
-            ).redirectErrorStream(true).start()
-            val out = proc.inputStream.bufferedReader().readText().trim()
-            proc.waitFor()
-            out.substringAfterLast(":").trim()
+            // "cmd role get-role-holders" doesn't exist on Android 12.
+            resolveActivity("android.intent.category.HOME")?.substringBefore('/').orEmpty()
         } catch (e: Exception) {
             Log.w(TAG, "currentHomeHolder failed: ${e.message}")
             ""
@@ -77,6 +103,26 @@ class HingeUserService : IUserService.Stub {
         openLauncherPkg = openPkg.orEmpty()
         closeLauncherPkg = closePkg.orEmpty()
         Log.i(TAG, "launchers configured: open='$openLauncherPkg' close='$closeLauncherPkg'")
+    }
+
+    /** The "package/activity" that handles MAIN + [category], optionally within [pkg]. */
+    private fun resolveActivity(category: String, pkg: String? = null): String? =
+        runShell(
+            "/system/bin/cmd", "package", "resolve-activity", "--brief",
+            "-a", "android.intent.action.MAIN", "-c", category, *listOfNotNull(pkg).toTypedArray()
+        )?.lines()?.lastOrNull { it.isNotBlank() }?.trim()?.takeIf { '/' in it }
+
+    /** Runs a command and returns its output, or null if it failed. */
+    private fun runShell(vararg args: String): String? = try {
+        val proc = ProcessBuilder(*args).redirectErrorStream(true).start()
+        val out = proc.inputStream.bufferedReader().readText().trim()
+        if (proc.waitFor() == 0) out else {
+            Log.w(TAG, "${args.joinToString(" ")} exit=${proc.exitValue()} out=$out")
+            null
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "${args.first()} failed: ${e.message}")
+        null
     }
 
     override fun launchComponent(componentName: String?): Boolean {
@@ -109,13 +155,15 @@ class HingeUserService : IUserService.Stub {
     }
 
     override fun setOrientationLock(enabled: Boolean) {
+        val wasEnabled = orientationLockEnabled
         orientationLockEnabled = enabled
         Log.i(TAG, "orientation lock := $enabled")
         if (enabled) {
             // Apply immediately based on the last known hinge state
             applyRotation(currentlyOpen)
-        } else {
-            // Restore sensor-based rotation
+        } else if (wasEnabled) {
+            // Restore sensor-based rotation. Skipped if we never locked it: the app sends this
+            // on every reconnect and must not undo a rotation lock the user set themselves.
             runWm("user-rotation", "free")
         }
     }
@@ -147,7 +195,7 @@ class HingeUserService : IUserService.Stub {
     private fun runWatcher() {
         while (watcherThread != null) {
             try {
-                val proc = ProcessBuilder("/system/bin/getevent", EVENT_DEVICE)
+                val proc = ProcessBuilder("/system/bin/getevent", "-t", EVENT_DEVICE)
                     .redirectErrorStream(true).start()
                 watcherProcess = proc
                 val reader = BufferedReader(InputStreamReader(proc.inputStream))
@@ -165,68 +213,155 @@ class HingeUserService : IUserService.Stub {
         }
     }
 
-    private fun handle(rawLine: String) {
-        val parts = rawLine.trim().split(Regex("\\s+"))
-        if (parts.size < 3) return
-        val type = parts[0].toIntOrNull(16) ?: return
-        val code = parts[1].toIntOrNull(16) ?: return
-        val value = parts[2].toLongOrNull(16)?.toInt() ?: return
-        if (type != EV_KEY) return
-
-        val action: String? = when (code) {
-            KEY_F12 -> when (value) {
-                1 -> ACTION_CLOSE
-                0 -> ACTION_OPEN
-                else -> null
+    /** Follows the system's log of apps coming to the front, to settle an owed switch. */
+    private fun runAppWatcher() {
+        while (watcherThread != null) {
+            try {
+                // -T 1: start from the end of the log instead of replaying it.
+                val proc = ProcessBuilder(
+                    "/system/bin/logcat", "-b", "events", "-v", "raw", "-T", "1",
+                    "-s", "wm_set_resumed_activity"
+                ).redirectErrorStream(true).start()
+                appWatcherProcess = proc
+                proc.inputStream.bufferedReader().useLines { lines ->
+                    for (line in lines) {
+                        // [user,package/.Activity,reason]
+                        RESUMED_PKG.find(line)?.let { onAppShown(it.groupValues[1]) }
+                        if (watcherThread == null) break
+                    }
+                }
+                proc.waitFor()
+            } catch (e: Exception) {
+                Log.w(TAG, "app watcher iter failed: ${e.message}")
             }
-            KEY_F9 -> if (value == 1) ACTION_OPEN else null
-            else -> null
+            if (watcherThread != null) Thread.sleep(2000)
         }
-        if (action == null) return
+    }
 
-        val isOpen = action == ACTION_OPEN
-        currentlyOpen = isOpen
-        lastEvent = "${System.currentTimeMillis()} $action (code=0x${code.toString(16)} v=$value)"
+    private fun onAppShown(pkg: String) = synchronized(lock) {
+        val target = if (currentlyOpen) openLauncherPkg else closeLauncherPkg
+        val other = if (currentlyOpen) closeLauncherPkg else openLauncherPkg
+        if (!owedSwitch.isDue(pkg, target, other)) return@synchronized
+        // The log line may be old by now; only act if that launcher is still the one in front.
+        val focused = focusedAppPackage()
+        if (focused != pkg) {
+            Log.i(TAG, "owed switch still waiting: $pkg was shown but $focused is in front")
+            return@synchronized
+        }
+        owedSwitch.settle()
+        Log.i(TAG, "owed switch: $pkg shown, going to $target")
+        goHome()
+    }
+
+    private fun handle(rawLine: String) {
+        val key = RawKey.parse(rawLine) ?: return
+        val source = "code=0x${key.code.toString(16)} v=${key.value}"
+        synchronized(lock) {
+            val changed = when {
+                key.code == KEY_F12 && key.value == 1 -> hinge.onPressed()
+                key.code == KEY_F12 && key.value == 0 -> hinge.onReleased(screenWasOff(key.timeMs))
+                key.code == KEY_F9 && key.value == 1 -> hinge.onWakeKey()
+                else -> return
+            }
+            if (changed) onFlip(source) else Log.i(TAG, "ignored $source: hinge still ${stateName()}")
+            if (hinge.stuck) watchSensor()
+        }
+    }
+
+    private fun screenWasOff(timeMs: Long): Boolean {
+        val times = runShell("/system/bin/dumpsys", "power")?.let { ScreenTimes.parse(it) }
+        if (times == null) Log.w(TAG, "couldn't read screen times")
+        return times?.wasOff(timeMs) ?: false
+    }
+
+    /** While the hinge key is stuck (see [HingeKeys]), opening the hinge sends no key event.
+     *  The sensor's interrupt count still goes up, so follow that until the key works again. */
+    private fun watchSensor() {
+        if (sensorWatcher != null) return
+        val start = sensorCount() ?: return
+        sensorWatcher = Thread({
+            var last: Long = start
+            while (true) {
+                Thread.sleep(SENSOR_POLL_MS)
+                val moved = sensorCount().let { it != null && it != last }
+                // Let a key event for the same movement arrive first; it takes precedence.
+                if (moved) Thread.sleep(SENSOR_SETTLE_MS)
+                synchronized(lock) {
+                    if (!hinge.stuck || watcherThread == null) {
+                        sensorWatcher = null
+                        return@Thread
+                    }
+                    if (moved) {
+                        last = sensorCount() ?: last
+                        // With the screen off, a real opening wakes the device with KEY_F9.
+                        if (!screenWasOff(SystemClock.uptimeMillis()) && hinge.onMoved()) onFlip("sensor")
+                    }
+                }
+            }
+        }, "flipx-hinge-sensor").apply { isDaemon = true; start() }
+    }
+
+    private fun sensorCount(): Long? = try {
+        HingeKeys.sensorCount(File("/proc/interrupts").readText())
+            ?: null.also { Log.w(TAG, "hinge sensor not found in /proc/interrupts") }
+    } catch (e: Exception) {
+        Log.w(TAG, "reading /proc/interrupts failed: ${e.message}")
+        null
+    }
+
+    private fun stateName() = if (currentlyOpen) "open" else "closed"
+
+    /** Reacts to the hinge having moved to its new position. */
+    private fun onFlip(source: String) {
+        val isOpen = currentlyOpen
+        val action = if (isOpen) ACTION_OPEN else ACTION_CLOSE
+        lastEvent = "${System.currentTimeMillis()} $action ($source)"
 
         writeState(isOpen)
         if (orientationLockEnabled) applyRotation(isOpen)
         broadcast(action)
-        maybeAutoSwitch()
-        Log.i(TAG, "fired $action; state := ${if (isOpen) "open" else "closed"}")
+        owedSwitch.onFlip(switchedNow = maybeAutoSwitch())
+        Log.i(TAG, "fired $action; state := ${stateName()} ($source)")
     }
 
-    /** If the user is currently looking at one of the configured launchers, fire a HOME
-     *  intent so flipx's HomeRouterActivity re-routes to the launcher for the new state. */
-    private fun maybeAutoSwitch() {
+    /** If the user is on a configured launcher, fire a HOME intent so HomeRouterActivity
+     *  routes to the launcher for the new state. Returns whether it did. */
+    private fun maybeAutoSwitch(): Boolean {
         val openPkg = openLauncherPkg
         val closePkg = closeLauncherPkg
         if (openPkg.isEmpty() && closePkg.isEmpty()) {
             Log.i(TAG, "autoSwitch skipped: no launchers configured")
-            return
+            return false
         }
         val foreground = currentForegroundPackage()
         if (foreground == null) {
             Log.w(TAG, "autoSwitch skipped: couldn't read foreground")
-            return
+            return false
         }
         val onLauncher = foreground == openPkg || foreground == closePkg || foreground == FLIPX_PKG
         Log.i(TAG, "foreground=$foreground onLauncher=$onLauncher (open=$openPkg close=$closePkg)")
-        if (onLauncher) {
-            goHome()
-        }
+        if (onLauncher) goHome()
+        return onLauncher
     }
 
-    private fun currentForegroundPackage(): String? = try {
-        val proc = ProcessBuilder("/system/bin/dumpsys", "window")
+    private fun currentForegroundPackage(): String? = findInDisplaysDump(FOREGROUND)
+
+    /** Like [currentForegroundPackage], but ignores which window has input focus. That lags
+     *  behind when an app has only just come to the front. */
+    private fun focusedAppPackage(): String? = findInDisplaysDump(FOCUSED_APP)
+
+    private fun findInDisplaysDump(regex: Regex): String? = try {
+        // Must be "window displays": plain "dumpsys window" starts with a snapshot of the
+        // last ANR (kept for two hours), whose stale focus lines would match first.
+        val proc = ProcessBuilder("/system/bin/dumpsys", "window", "displays")
             .redirectErrorStream(true).start()
         val out = proc.inputStream.bufferedReader().readText()
         proc.waitFor()
-        val match = Regex("""(?:mCurrentFocus|mFocusedApp)=\S+\{[^}]*\bu\d+\s+(\S+?)/""")
-            .find(out)
+        val match = regex.find(out)
         if (match == null) Log.w(TAG, "foreground regex didn't match; dumpsys output begins: ${out.take(200)}")
         match?.groupValues?.get(1)
     } catch (e: Exception) {
-        Log.w(TAG, "currentForegroundPackage failed: ${e.message}")
+        Log.w(TAG, "reading foreground failed: ${e.message}")
         null
     }
 
@@ -274,10 +409,17 @@ class HingeUserService : IUserService.Stub {
         private const val TAG = "FlipxHinge"
         private const val FLIPX_PKG = "com.flipx.hinge"
 
+        private val FOREGROUND = Regex("""(?:mCurrentFocus|mFocusedApp)=\S+\{[^}]*\bu\d+\s+(\S+?)/""")
+        private val FOCUSED_APP = Regex("""mFocusedApp=\S+\{[^}]*\bu\d+\s+(\S+?)/""")
+        private val HINGE_KEY = Regex("""\b0058(\*?)""")
+        private val RESUMED_PKG = Regex("""^\[-?\d+,([^,/]+)/""")
+
         private const val EVENT_DEVICE = "/dev/input/event2"
-        private const val EV_KEY = 0x01
         private const val KEY_F12 = 0x58
         private const val KEY_F9  = 0x43
+
+        private const val SENSOR_POLL_MS = 300L
+        private const val SENSOR_SETTLE_MS = 200L
 
         // Hard-coded for the Anbernic RG Rotate.
         // Close: hinge folded, device in landscape grip.

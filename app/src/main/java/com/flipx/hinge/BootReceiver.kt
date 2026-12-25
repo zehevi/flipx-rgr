@@ -8,13 +8,12 @@ import android.os.Looper
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        ShizukuBridge.init(context.applicationContext)
         val h = Handler(Looper.getMainLooper())
         var attempts = 0
         val poll = object : Runnable {
             override fun run() {
                 if (ShizukuBridge.isShizukuAlive()) {
-                    ShizukuBridge.tryBindOrRequest()
+                    ShizukuBridge.bindIfPermitted()
                 } else if (attempts++ < 15) {
                     h.postDelayed(this, 2000)
                 }
