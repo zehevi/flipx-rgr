@@ -113,6 +113,40 @@
             android:focusable="true"
             android:layout_marginBottom="24dp" />
 
+        <!-- Flipping inside apps -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/apps_header"
+            android:textSize="12sp"
+            android:textAllCaps="true"
+            android:textStyle="bold"
+            android:alpha="0.6"
+            android:layout_marginBottom="8dp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swSwitchFromApps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/apps_label"
+            android:textSize="15sp"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/apps_note"
+            android:textSize="12sp"
+            android:alpha="0.7"
+            android:layout_marginBottom="4dp" />
+
+        <Button
+            android:id="@+id/btnStayApps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_stay_apps"
+            android:layout_marginBottom="24dp" />
+
         <!-- Default home -->
         <TextView
             android:layout_width="match_parent"

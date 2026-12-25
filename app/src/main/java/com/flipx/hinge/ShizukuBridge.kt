@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 23
+    private const val SERVICE_VERSION = 24
 
     @Volatile var service: IUserService? = null
         private set
@@ -48,6 +48,7 @@ object ShizukuBridge {
                     runCatching {
                         svc.setLaunchers(Prefs.openLauncher(ctx), Prefs.closeLauncher(ctx))
                     }.onFailure { Log.w(TAG, "setLaunchers err: ${it.message}") }
+                    pushSwitchRules(ctx)
                     // Reapply the orientation-lock preference — wm flag resets across reboots
                     runCatching {
                         svc.setOrientationLock(Prefs.orientationLock(ctx))
@@ -119,6 +120,15 @@ object ShizukuBridge {
         runCatching {
             svc.setLaunchers(Prefs.openLauncher(ctx), Prefs.closeLauncher(ctx))
         }.onFailure { Log.w(TAG, "pushLaunchers err: ${it.message}") }
+    }
+
+    /** Push the "switch from inside apps" rules to the running daemon. */
+    fun pushSwitchRules(ctx: Context) {
+        val svc = service ?: return
+        val rules = Prefs.switchRules(ctx)
+        runCatching {
+            svc.setSwitchRules(rules.switchFromApps, rules.stay.toList(), rules.leave.toList())
+        }.onFailure { Log.w(TAG, "setSwitchRules err: ${it.message}") }
     }
 
     private fun bind() {

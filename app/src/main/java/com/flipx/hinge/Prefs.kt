@@ -8,6 +8,9 @@ object Prefs {
     private const val KEY_CLOSE = "close_launcher_pkg"
     private const val KEY_HINGE_OPEN = "hinge_is_open"
     private const val KEY_ORIENTATION_LOCK = "orientation_lock"
+    private const val KEY_SWITCH_FROM_APPS = "switch_from_apps"
+    private const val KEY_STAY_PKGS = "stay_pkgs"
+    private const val KEY_LEAVE_PKGS = "leave_pkgs"
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -40,5 +43,21 @@ object Prefs {
 
     fun setOrientationLock(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_ORIENTATION_LOCK, enabled).apply()
+    }
+
+    fun switchRules(ctx: Context): SwitchRules = prefs(ctx).let { p ->
+        SwitchRules(
+            switchFromApps = p.getBoolean(KEY_SWITCH_FROM_APPS, false),
+            stay = p.getStringSet(KEY_STAY_PKGS, null).orEmpty().toSet(),
+            leave = p.getStringSet(KEY_LEAVE_PKGS, null).orEmpty().toSet(),
+        )
+    }
+
+    fun setSwitchRules(ctx: Context, rules: SwitchRules) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_SWITCH_FROM_APPS, rules.switchFromApps)
+            .putStringSet(KEY_STAY_PKGS, rules.stay)
+            .putStringSet(KEY_LEAVE_PKGS, rules.leave)
+            .apply()
     }
 }

@@ -27,6 +27,12 @@
     <string name="launcher_none">(none — open flipx UI)</string>
     <string name="home_role_note">Tip: if ES-DE has a \"launcher mode\" QS tile, turn it OFF — flipx should be the only app holding the HOME role.</string>
 
+    <string name="apps_header">Flipping inside apps</string>
+    <string name="apps_label">Go to the launcher from any app</string>
+    <string name="apps_note">When on: flipping the hinge leaves the app you\'re in and opens the launcher, except in the apps you choose to stay in. Emulators flipx recognizes are already chosen. When off: flipping only switches between launchers.</string>
+    <string name="btn_stay_apps">Choose apps to stay in</string>
+    <string name="stay_apps_title">Stay in these apps</string>
+
     <string name="rotation_header">Rotation</string>
     <string name="rotation_label">Lock orientation to hinge state</string>
     <string name="rotation_note">When on: closing the hinge locks landscape; opening the hinge locks 90° counter-clockwise of that. Both directions stay locked so routed apps don\'t auto-rotate. When off, flipx never touches rotation.</string>

@@ -66,7 +66,13 @@ flipx has a toggle in the **Rotation** section that hard-locks the display rotat
 
 The open rotation matches the device's physical pivoted orientation when the hinge is open. Default off — turn on if you want flipx to control rotation; leave off if you want apps + sensor to handle it.
 
-### 6. (Important) Turn off other "launcher mode" toggles
+### 6. (Optional) Switch from inside other apps
+
+By default a flip only switches when you're already on one of your launchers. Turn on **Go to the launcher from any app** in the **Flipping inside apps** section and a flip will also leave whatever app you're in.
+
+Tap **Choose apps to stay in** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
+
+### 7. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. flipx needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 
@@ -94,7 +100,7 @@ HomeRouterActivity (flipx is the HOME role holder)
 [gaming launcher OR everyday launcher]
 ```
 
-The auto-switch on flip is the same path — when the UserService catches a transition, it also checks the current foreground app (via `dumpsys window`) and, if you're already sitting on either configured launcher, fires a HOME intent so the new launcher takes over without you needing to press home manually.
+The auto-switch on flip is the same path — when the UserService catches a transition, it also checks the current foreground app (via `dumpsys window`) and, if you're already sitting on either configured launcher (or in an app you've allowed flips to leave), fires a HOME intent so the new launcher takes over without you needing to press home manually.
 
 Both launchers stay warm in their task stacks across flips — the second time you flip back to one, it resumes instantly instead of cold-starting.
 

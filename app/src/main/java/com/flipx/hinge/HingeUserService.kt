@@ -18,6 +18,7 @@ class HingeUserService : IUserService.Stub {
     @Volatile private var lastEvent: String = "none"
     @Volatile private var openLauncherPkg: String = ""
     @Volatile private var closeLauncherPkg: String = ""
+    @Volatile private var switchRules = SwitchRules()
 
     @Volatile private var orientationLockEnabled: Boolean = false
     private val hinge = HingeKeys()
@@ -103,6 +104,11 @@ class HingeUserService : IUserService.Stub {
         openLauncherPkg = openPkg.orEmpty()
         closeLauncherPkg = closePkg.orEmpty()
         Log.i(TAG, "launchers configured: open='$openLauncherPkg' close='$closeLauncherPkg'")
+    }
+
+    override fun setSwitchRules(switchFromApps: Boolean, stay: List<String>?, leave: List<String>?) {
+        switchRules = SwitchRules(switchFromApps, stay.orEmpty().toSet(), leave.orEmpty().toSet())
+        Log.i(TAG, "switch rules := $switchRules")
     }
 
     /** The "package/activity" that handles MAIN + [category], optionally within [pkg]. */
@@ -324,8 +330,9 @@ class HingeUserService : IUserService.Stub {
         Log.i(TAG, "fired $action; state := ${stateName()} ($source)")
     }
 
-    /** If the user is on a configured launcher, fire a HOME intent so HomeRouterActivity
-     *  routes to the launcher for the new state. Returns whether it did. */
+    /** If the user is on a configured launcher, or in an app that SwitchRules says to leave,
+     *  fire a HOME intent so HomeRouterActivity routes to the launcher for the new state.
+     *  Returns whether it did. */
     private fun maybeAutoSwitch(): Boolean {
         val openPkg = openLauncherPkg
         val closePkg = closeLauncherPkg
@@ -338,10 +345,11 @@ class HingeUserService : IUserService.Stub {
             Log.w(TAG, "autoSwitch skipped: couldn't read foreground")
             return false
         }
-        val onLauncher = foreground == openPkg || foreground == closePkg || foreground == FLIPX_PKG
-        Log.i(TAG, "foreground=$foreground onLauncher=$onLauncher (open=$openPkg close=$closePkg)")
-        if (onLauncher) goHome()
-        return onLauncher
+        val launchers = setOf(openPkg, closePkg, FLIPX_PKG)
+        val switch = switchRules.shouldSwitch(foreground, launchers)
+        Log.i(TAG, "foreground=$foreground onLauncher=${foreground in launchers} switch=$switch (open=$openPkg close=$closePkg)")
+        if (switch) goHome()
+        return switch
     }
 
     private fun currentForegroundPackage(): String? = findInDisplaysDump(FOREGROUND)

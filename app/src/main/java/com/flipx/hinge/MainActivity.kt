@@ -42,6 +42,20 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             Prefs.setOrientationLock(this, isChecked)
             applyOrientationLock(isChecked)
         }
+
+        val switchFromApps = Prefs.switchRules(this).switchFromApps
+        binding.swSwitchFromApps.isChecked = switchFromApps
+        binding.btnStayApps.isEnabled = switchFromApps
+        binding.swSwitchFromApps.setOnCheckedChangeListener { _, isChecked ->
+            saveSwitchRules(Prefs.switchRules(this).copy(switchFromApps = isChecked))
+            binding.btnStayApps.isEnabled = isChecked
+        }
+        binding.btnStayApps.setOnClickListener { pickStayApps() }
+    }
+
+    private fun saveSwitchRules(rules: SwitchRules) {
+        Prefs.setSwitchRules(this, rules)
+        ShizukuBridge.pushSwitchRules(this)
     }
 
     private fun applyOrientationLock(enabled: Boolean) {
@@ -167,6 +181,38 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
                 else Prefs.setCloseLauncher(this, pkg)
                 ShizukuBridge.pushLaunchers(this)
                 render()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** One list of all apps; ticked apps are the ones a flip won't leave. Ticked first. */
+    private fun pickStayApps() {
+        binding.btnStayApps.isEnabled = false
+        val launchers = setOf(Prefs.openLauncher(this), Prefs.closeLauncher(this))
+        Thread {
+            val rules = Prefs.switchRules(this)
+            val apps = Launchers.listLaunchableApps(this)
+                .filter { it.pkg !in launchers }
+                .sortedByDescending { rules.staysIn(it.pkg) } // stable: stays alphabetical
+            runOnUiThread {
+                binding.btnStayApps.isEnabled = binding.swSwitchFromApps.isChecked
+                if (!isFinishing && !isDestroyed) showStayAppsDialog(apps, rules)
+            }
+        }.start()
+    }
+
+    private fun showStayAppsDialog(apps: List<LauncherInfo>, rules: SwitchRules) {
+        val checked = BooleanArray(apps.size) { rules.staysIn(apps[it].pkg) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.stay_apps_title)
+            .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val shown = apps.map { it.pkg }.toSet()
+                val marked = apps.filterIndexed { i, _ -> checked[i] }.map { it.pkg }.toSet()
+                saveSwitchRules(Prefs.switchRules(this).withMarks(shown, marked))
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

@@ -18,4 +18,7 @@ interface IUserService {
     void setOrientationLock(boolean enabled) = 8;
 
     boolean launchComponent(String componentName) = 9;
+
+    /** Whether a flip also leaves ordinary apps, plus the user's per-app exceptions. See SwitchRules. */
+    void setSwitchRules(boolean switchFromApps, in List<String> stay, in List<String> leave) = 10;
 }
