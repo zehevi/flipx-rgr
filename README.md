@@ -81,7 +81,11 @@ Turn on **Use the function key** and choose what it does:
 
 Without this setting, a long press makes Android replace flipx as your default home with a stock launcher. With it on, flipx takes the role straight back; you may see that launcher for a moment.
 
-### 8. (Important) Turn off other "launcher mode" toggles
+### 8. (Optional) Set the screen timeout by hinge state
+
+Turn on **Set the screen timeout by hinge state** and pick a timeout for each position, for example 15 seconds closed and 10 minutes open. The choices are the ones Android's own display settings offer. Every flip then changes Android's screen timeout; turning the option off puts back the timeout you had before.
+
+### 9. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. flipx needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 

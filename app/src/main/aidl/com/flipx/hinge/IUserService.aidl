@@ -24,4 +24,7 @@ interface IUserService {
 
     /** Function key actions, each encoded by KeyAction. */
     void setFunctionKey(boolean enabled, String shortOpen, String shortClosed, String longPress) = 11;
+
+    /** Screen timeout per hinge position. Turning it off puts originalMs back. See ScreenTimeouts. */
+    void setScreenTimeouts(boolean enabled, int openMs, int closedMs, int originalMs) = 12;
 }

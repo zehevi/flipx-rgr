@@ -21,6 +21,7 @@ class HingeUserService : IUserService.Stub {
     @Volatile private var switchRules = SwitchRules()
 
     @Volatile private var orientationLockEnabled: Boolean = false
+    @Volatile private var screenTimeouts = ScreenTimeouts()
     private val hinge = HingeKeys()
     private val currentlyOpen get() = hinge.isOpen
     private var sensorWatcher: Thread? = null
@@ -131,6 +132,24 @@ class HingeUserService : IUserService.Stub {
         )
         Log.i(TAG, "function key := $functionKey")
         if (enabled) functionKeyWatcher.start() else functionKeyWatcher.stop()
+    }
+
+    override fun setScreenTimeouts(enabled: Boolean, openMs: Int, closedMs: Int, originalMs: Int) {
+        val old = screenTimeouts
+        val new = ScreenTimeouts(enabled, openMs, closedMs, originalMs)
+        screenTimeouts = new
+        // The app re-sends this on every reconnect. That must not undo a timeout the user has
+        // since set in Android's own settings.
+        if (new == old) return
+        Log.i(TAG, "screen timeouts := $new")
+        if (new.enabled) applyScreenTimeout(new.forHinge(currentlyOpen))
+        else if (old.enabled) applyScreenTimeout(new.originalMs)
+    }
+
+    private fun applyScreenTimeout(ms: Int) {
+        if (ms <= 0) return
+        val ok = runShell("/system/bin/settings", "put", "system", "screen_off_timeout", ms.toString()) != null
+        Log.i(TAG, "screen timeout := $ms ms ${if (ok) "ok" else "failed"}")
     }
 
     private fun runKeyAction(action: KeyAction) {
@@ -386,6 +405,8 @@ class HingeUserService : IUserService.Stub {
         if (orientationLockEnabled) applyRotation(isOpen)
         broadcast(action)
         owedSwitch.onFlip(switchedNow = maybeAutoSwitch())
+        // After the switch, so it doesn't delay it.
+        screenTimeouts.let { if (it.enabled) applyScreenTimeout(it.forHinge(isOpen)) }
         Log.i(TAG, "fired $action; state := ${stateName()} ($source)")
     }
 

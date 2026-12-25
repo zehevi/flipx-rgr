@@ -16,6 +16,7 @@ import com.flipx.hinge.databinding.ActivityMainBinding
 class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private lateinit var binding: ActivityMainBinding
+    private val timeoutChoices by lazy { TimeoutChoices.load(this) }
     private val ui = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
@@ -53,6 +54,50 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         binding.btnStayApps.setOnClickListener { pickStayApps() }
 
         setUpFunctionKey()
+        setUpScreenTimeouts()
+    }
+
+    private fun setUpScreenTimeouts() {
+        binding.swTimeout.isChecked = Prefs.screenTimeouts(this).enabled
+        binding.swTimeout.setOnCheckedChangeListener { _, isChecked ->
+            saveScreenTimeouts {
+                if (isChecked) it.turnedOn(TimeoutChoices.current(this)) else it.copy(enabled = false)
+            }
+        }
+        binding.txtTimeoutOpen.setOnClickListener {
+            pickTimeout(R.string.timeout_open_label, { it.openMs }) { t, ms -> t.copy(openMs = ms) }
+        }
+        binding.txtTimeoutClosed.setOnClickListener {
+            pickTimeout(R.string.timeout_closed_label, { it.closedMs }) { t, ms -> t.copy(closedMs = ms) }
+        }
+        renderScreenTimeouts()
+    }
+
+    private fun saveScreenTimeouts(change: (ScreenTimeouts) -> ScreenTimeouts) {
+        Prefs.setScreenTimeouts(this, change(Prefs.screenTimeouts(this)))
+        ShizukuBridge.pushScreenTimeouts(this)
+        renderScreenTimeouts()
+    }
+
+    private fun renderScreenTimeouts() {
+        val t = Prefs.screenTimeouts(this)
+        for ((view, ms) in listOf(binding.txtTimeoutOpen to t.openMs, binding.txtTimeoutClosed to t.closedMs)) {
+            view.text = if (ms > 0) TimeoutChoices.label(timeoutChoices, ms) else getString(R.string.timeout_unset)
+            view.isEnabled = t.enabled
+            view.alpha = if (t.enabled) 1f else 0.4f
+        }
+    }
+
+    private fun pickTimeout(title: Int, get: (ScreenTimeouts) -> Int, set: (ScreenTimeouts, Int) -> ScreenTimeouts) {
+        val current = timeoutChoices.indexOfFirst { it.ms == get(Prefs.screenTimeouts(this)) }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(timeoutChoices.map { it.label }.toTypedArray(), current) { dialog, which ->
+                saveScreenTimeouts { set(it, timeoutChoices[which].ms) }
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun setUpFunctionKey() {

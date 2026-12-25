@@ -15,6 +15,10 @@ object Prefs {
     private const val KEY_FN_SHORT_OPEN = "fn_short_open"
     private const val KEY_FN_SHORT_CLOSED = "fn_short_closed"
     private const val KEY_FN_LONG = "fn_long"
+    private const val KEY_TIMEOUT_ENABLED = "timeout_enabled"
+    private const val KEY_TIMEOUT_OPEN = "timeout_open"
+    private const val KEY_TIMEOUT_CLOSED = "timeout_closed"
+    private const val KEY_TIMEOUT_ORIGINAL = "timeout_original"
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -72,6 +76,24 @@ object Prefs {
             .putString(KEY_FN_SHORT_OPEN, config.shortOpen.encode())
             .putString(KEY_FN_SHORT_CLOSED, config.shortClosed.encode())
             .putString(KEY_FN_LONG, config.long.encode())
+            .apply()
+    }
+
+    fun screenTimeouts(ctx: Context): ScreenTimeouts = prefs(ctx).let { p ->
+        ScreenTimeouts(
+            enabled = p.getBoolean(KEY_TIMEOUT_ENABLED, false),
+            openMs = p.getInt(KEY_TIMEOUT_OPEN, 0),
+            closedMs = p.getInt(KEY_TIMEOUT_CLOSED, 0),
+            originalMs = p.getInt(KEY_TIMEOUT_ORIGINAL, 0),
+        )
+    }
+
+    fun setScreenTimeouts(ctx: Context, timeouts: ScreenTimeouts) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_TIMEOUT_ENABLED, timeouts.enabled)
+            .putInt(KEY_TIMEOUT_OPEN, timeouts.openMs)
+            .putInt(KEY_TIMEOUT_CLOSED, timeouts.closedMs)
+            .putInt(KEY_TIMEOUT_ORIGINAL, timeouts.originalMs)
             .apply()
     }
 

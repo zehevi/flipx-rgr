@@ -286,6 +286,67 @@
             android:alpha="0.7"
             android:layout_marginBottom="24dp" />
 
+        <!-- Screen timeout -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/timeout_header"
+            android:textSize="12sp"
+            android:textAllCaps="true"
+            android:textStyle="bold"
+            android:alpha="0.6"
+            android:layout_marginBottom="8dp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swTimeout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/timeout_label"
+            android:textSize="15sp"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/timeout_open_label"
+            android:textSize="14sp"
+            android:layout_marginBottom="2dp" />
+        <TextView
+            android:id="@+id/txtTimeoutOpen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="12dp"
+            android:textSize="15sp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/timeout_closed_label"
+            android:textSize="14sp"
+            android:layout_marginBottom="2dp" />
+        <TextView
+            android:id="@+id/txtTimeoutClosed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="12dp"
+            android:textSize="15sp"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/timeout_note"
+            android:textSize="12sp"
+            android:alpha="0.7"
+            android:layout_marginBottom="24dp" />
+
         <!-- Status -->
         <TextView
             android:layout_width="match_parent"
