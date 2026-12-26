@@ -70,7 +70,7 @@ class ShoulderButtonsTest {
     }
 
     @Test fun releaseFollowsItsPress() {
-        val blocker = BlockedPresses()
+        val blocker = BlockedPresses<ShoulderButton>()
         blocker.blocked = setOf(ShoulderButton.L1)
         assertTrue(blocker.onKey(ShoulderButton.L1, down = true))
         assertFalse(blocker.onKey(ShoulderButton.R1, down = true))
@@ -80,7 +80,7 @@ class ShoulderButtonsTest {
     }
 
     @Test fun missedReleaseDoesNotBlockTheNextPress() {
-        val blocker = BlockedPresses()
+        val blocker = BlockedPresses<ShoulderButton>()
         blocker.blocked = setOf(ShoulderButton.L1)
         assertTrue(blocker.onKey(ShoulderButton.L1, down = true))
         blocker.blocked = emptySet()

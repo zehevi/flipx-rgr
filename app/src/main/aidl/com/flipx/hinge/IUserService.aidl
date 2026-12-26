@@ -50,4 +50,8 @@ interface IUserService {
     /** Keeps a separate brightness for each hinge position. The levels, encoded by
      *  BrightnessMemory, only count when this turns it on: after that the daemon's are newer. */
     void rememberBrightness(boolean enabled, String levels) = 18;
+
+    /** What other buttons do while the function key is held, encoded by HotkeyConfig. Only has an
+     *  effect while its long press is set to HOTKEY. */
+    void setHotkeys(in List<String> actions) = 19;
 }

@@ -1,6 +1,6 @@
 package com.flipx.hinge
 
-/** What a function key press does. Stored in Prefs and sent to the daemon as [encode]d text. */
+/** What a button press does. Stored in Prefs and sent to the daemon as [encode]d text. */
 data class KeyAction(val type: Type, val pkg: String = "") {
 
     enum class Type(val id: String) {
@@ -15,6 +15,8 @@ data class KeyAction(val type: Type, val pkg: String = "") {
         BRIGHTER("brighter"),
         DIMMER("dimmer"),
         APP("app"),
+        /** Only for a long press: holding the key gives other buttons a second function. */
+        HOTKEY("hotkey"),
     }
 
     fun encode(): String = if (type == Type.APP) "${type.id}:$pkg" else type.id
@@ -41,5 +43,8 @@ data class FunctionKeyConfig(
      *  something has to take its place on screen. */
     val long: KeyAction = KeyAction.HOME,
 ) {
+    /** Whether holding the key runs the actions in [HotkeyConfig]. */
+    val isHotkey get() = enabled && long.type == KeyAction.Type.HOTKEY
+
     fun short(hingeOpen: Boolean): KeyAction = if (hingeOpen) shortOpen else shortClosed
 }

@@ -11,7 +11,8 @@ import android.view.accessibility.AccessibilityEvent
 
 /**
  * Hides remapped shoulder buttons from the app in front, and the function key from Android's
- * own handler, which would replace flipx as the home app (see [FunctionKeyWatcher]).
+ * own handler, which would replace flipx as the home app (see [FunctionKeyWatcher]). While that
+ * key is held, it also hides the buttons that have a hotkey action.
  *
  * It only blocks. The daemon decides which buttons are remapped right now, runs their actions,
  * and switches this service on and off. Without this service the actions still run, but the app
@@ -20,7 +21,9 @@ import android.view.accessibility.AccessibilityEvent
 class ButtonBlocker : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
-    private val presses = BlockedPresses()
+    private val presses = BlockedPresses<ComboButton>()
+    private var remapped = emptySet<ShoulderButton>()
+    private var hotkeys = emptySet<ComboButton>() // empty unless the function key is down
     private var functionKeyDown = false
     private val functionKeyTimeout = Runnable { setFunctionKeyDown(false) }
 
@@ -50,7 +53,7 @@ class ButtonBlocker : AccessibilityService() {
     }
 
     private fun setBlocked(buttons: Set<ShoulderButton>) {
-        presses.blocked = buttons
+        remapped = buttons
         updateFilter()
         Log.i(TAG, "blocking $buttons")
     }
@@ -61,14 +64,16 @@ class ButtonBlocker : AccessibilityService() {
     private fun setFunctionKeyDown(down: Boolean) {
         main.removeCallbacks(functionKeyTimeout)
         // In case the release never arrives. The handler has forgotten the press by then.
-        if (down) main.postDelayed(functionKeyTimeout, FUNCTION_KEY_TIMEOUT_MS)
+        if (down) main.postDelayed(functionKeyTimeout, FunctionKeyWatcher.MAX_HOLD_MS)
         if (down == functionKeyDown) return
         functionKeyDown = down
+        hotkeys = if (down && Prefs.functionKey(this).isHotkey) Prefs.hotkeys(this).used else emptySet()
         updateFilter()
     }
 
     /** With nothing to block, the key filter is off and presses don't pass through flipx at all. */
     private fun updateFilter() {
+        presses.blocked = remapped.map { ComboButton.of(it) }.toSet() + hotkeys
         val info = serviceInfo ?: return
         val filter = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
         val wanted = functionKeyDown || presses.blocked.isNotEmpty()
@@ -83,9 +88,11 @@ class ButtonBlocker : AccessibilityService() {
         val isFunctionKey = event.keyCode == KeyEvent.KEYCODE_F10
         val button = BUTTONS[event.keyCode]
         if (button == null && !isFunctionKey) return false
-        // The daemon only listens to the built-in gamepad, so leave other controllers alone.
-        val device = event.device
-        if (device == null || device.vendorId != VENDOR || device.productId != PRODUCT) return false
+        // The daemon only listens to the built-in buttons, so leave other controllers and headsets alone.
+        val device = event.device ?: return false
+        val builtIn = if (button != null && button.shoulder == null) device.name == VOLUME_DEVICE
+        else device.vendorId == VENDOR && device.productId == PRODUCT
+        if (!builtIn) return false
         val down = event.action == KeyEvent.ACTION_DOWN
         if (button == null) {
             // Not only while functionKeyDown: if the filter was on already, the press gets here
@@ -96,6 +103,8 @@ class ButtonBlocker : AccessibilityService() {
         }
         val block = presses.onKey(button, down)
         if (block && down) {
+            // Still in use, so keep it going. The daemon does the same.
+            if (button in hotkeys) setFunctionKeyDown(true)
             Log.d(TAG, "blocked $button after ${SystemClock.uptimeMillis() - event.eventTime} ms")
         }
         return block
@@ -111,13 +120,15 @@ class ButtonBlocker : AccessibilityService() {
         private const val VENDOR = 0x484b
         private const val PRODUCT = 0x1101
 
-        private const val FUNCTION_KEY_TIMEOUT_MS = 10_000L
+        private const val VOLUME_DEVICE = "gpio-keys"
 
         private val BUTTONS = mapOf(
-            KeyEvent.KEYCODE_BUTTON_L1 to ShoulderButton.L1,
-            KeyEvent.KEYCODE_BUTTON_L2 to ShoulderButton.L2,
-            KeyEvent.KEYCODE_BUTTON_R1 to ShoulderButton.R1,
-            KeyEvent.KEYCODE_BUTTON_R2 to ShoulderButton.R2,
+            KeyEvent.KEYCODE_BUTTON_L1 to ComboButton.L1,
+            KeyEvent.KEYCODE_BUTTON_L2 to ComboButton.L2,
+            KeyEvent.KEYCODE_BUTTON_R1 to ComboButton.R1,
+            KeyEvent.KEYCODE_BUTTON_R2 to ComboButton.R2,
+            KeyEvent.KEYCODE_VOLUME_UP to ComboButton.VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN to ComboButton.VOLUME_DOWN,
         )
 
         /** The running service. Android creates it in this process. */

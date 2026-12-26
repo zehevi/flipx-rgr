@@ -95,6 +95,9 @@
     <string name="key_long_label">Function key, long press</string>
     <string name="key_label">Use the function key</string>
     <string name="key_note">Choose what a short press and a long press do</string>
+    <string name="hotkey_header">While holding the function key</string>
+    <string name="volume_up_label">Volume up button</string>
+    <string name="volume_down_label">Volume down button</string>
     <string name="key_app_title">Choose app</string>
     <string name="key_action_none">Nothing</string>
     <string name="key_action_home">Go to your launcher or app</string>
@@ -106,6 +109,7 @@
     <string name="key_action_back_10">Back 10 seconds</string>
     <string name="key_action_brighter">Brightness up</string>
     <string name="key_action_dimmer">Brightness down</string>
+    <string name="key_action_hotkey">Hotkey for other buttons</string>
     <string name="key_action_app">Open an app…</string>
 
     <string name="l1_label">L1 button</string>
@@ -114,7 +118,7 @@
     <string name="r2_label">R2 button</string>
     <string name="shoulder_label">Remap L1, L2, R1 and R2</string>
     <string name="shoulder_note">While closed and the screen is on. Games keep the normal buttons</string>
-    <string name="blocker_description">Keeps apps from also reacting to the shoulder buttons you remapped in Flipx-rgr, and keeps the function key from changing your home app. It can\'t see what is on your screen. Flipx-rgr turns this on and off by itself, with “Remap L1, L2, R1 and R2” and “Use the function key”.</string>
+    <string name="blocker_description">Keeps apps from also reacting to the buttons you gave another function in Flipx-rgr, and keeps the function key from changing your home app. It can\'t see what is on your screen. Flipx-rgr turns this on and off by itself, with “Remap L1, L2, R1 and R2” and “Use the function key”.</string>
     <string name="key_action_normal">Normal button</string>
 
     <string name="timeout_label">Screen timeout</string>

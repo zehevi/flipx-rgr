@@ -16,6 +16,7 @@ object Prefs {
     private const val KEY_FN_SHORT_OPEN = "fn_short_open"
     private const val KEY_FN_SHORT_CLOSED = "fn_short_closed"
     private const val KEY_FN_LONG = "fn_long"
+    private const val KEY_HOTKEY_PREFIX = "hotkey_" // + l1, l2, r1, r2, volume_up, volume_down
     private const val KEY_SHOULDER_ENABLED = "shoulder_enabled"
     private const val KEY_SHOULDER_PREFIX = "shoulder_" // + l1, l2, r1, r2
     private const val KEY_TIMEOUT_ENABLED = "timeout_enabled"
@@ -97,6 +98,20 @@ object Prefs {
             .putString(KEY_FN_LONG, config.long.encode())
             .apply()
     }
+
+    fun hotkeys(ctx: Context): HotkeyConfig = prefs(ctx).let { p ->
+        ComboButton.values().fold(HotkeyConfig()) { config, b ->
+            config.with(b, KeyAction.parse(p.getString(hotkeyKey(b), null), config.action(b)))
+        }
+    }
+
+    fun setHotkeys(ctx: Context, config: HotkeyConfig) {
+        prefs(ctx).edit().apply {
+            for (b in ComboButton.values()) putString(hotkeyKey(b), config.action(b).encode())
+        }.apply()
+    }
+
+    private fun hotkeyKey(button: ComboButton) = KEY_HOTKEY_PREFIX + button.name.lowercase()
 
     fun shoulderButtons(ctx: Context): ShoulderConfig = prefs(ctx).let { p ->
         val defaults = ShoulderConfig(enabled = p.getBoolean(KEY_SHOULDER_ENABLED, false))

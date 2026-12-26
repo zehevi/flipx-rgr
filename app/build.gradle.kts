@@ -42,6 +42,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // android.util.Log does nothing in unit tests, instead of throwing.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {

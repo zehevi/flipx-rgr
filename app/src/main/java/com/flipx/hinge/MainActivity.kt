@@ -65,6 +65,13 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
                 }
             }
         }
+        for ((button, row) in hotkeyRows) {
+            row(row, hotkeyLabel(button)) {
+                pickAction(hotkeyLabel(button), PRESS_ACTIONS, R.string.key_action_normal) { action ->
+                    saveHotkeys { it.with(button, action) }
+                }
+            }
+        }
         row(binding.rowLongKey, R.string.key_long_label) {
             pickKeyAction(R.string.key_long_label, LONG_PRESS_ACTIONS) { c, a -> c.copy(long = a) }
         }
@@ -83,6 +90,21 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             ShoulderButton.L1 to binding.rowL1, ShoulderButton.L2 to binding.rowL2,
             ShoulderButton.R1 to binding.rowR1, ShoulderButton.R2 to binding.rowR2,
         )
+    }
+
+    private val hotkeyRows by lazy {
+        listOf(
+            ComboButton.VOLUME_UP to binding.rowHotkeyVolumeUp,
+            ComboButton.VOLUME_DOWN to binding.rowHotkeyVolumeDown,
+            ComboButton.L1 to binding.rowHotkeyL1, ComboButton.L2 to binding.rowHotkeyL2,
+            ComboButton.R1 to binding.rowHotkeyR1, ComboButton.R2 to binding.rowHotkeyR2,
+        )
+    }
+
+    private fun hotkeyLabel(button: ComboButton): Int = when {
+        button.shoulder != null -> shoulderLabel(button.shoulder)
+        button == ComboButton.VOLUME_UP -> R.string.volume_up_label
+        else -> R.string.volume_down_label
     }
 
     private fun shoulderLabel(button: ShoulderButton): Int = when (button) {
@@ -162,6 +184,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private fun renderSettings() {
         val key = Prefs.functionKey(this)
+        val hotkeys = Prefs.hotkeys(this)
         val shoulder = Prefs.shoulderButtons(this)
         val timeouts = Prefs.screenTimeouts(this)
         binding.rowOpenLauncher.value.text = Launchers.labelFor(this, Prefs.openLauncher(this))
@@ -176,6 +199,12 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             row.value.text = actionText(shoulder.action(button), R.string.key_action_normal)
             row.root.isVisible = shoulder.enabled
         }
+
+        for ((button, row) in hotkeyRows) {
+            row.value.text = actionText(hotkeys.action(button), R.string.key_action_normal)
+            row.root.isVisible = key.isHotkey
+        }
+        binding.hotkeyHeader.isVisible = key.isHotkey
 
         for (r in listOf(binding.rowOpenKey, binding.rowClosedKey, binding.rowLongKey)) r.root.isVisible = key.enabled
         for (r in listOf(binding.rowOpenTimeout, binding.rowClosedTimeout)) r.root.isVisible = timeouts.enabled
@@ -227,6 +256,12 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
     private fun saveFunctionKey(change: (FunctionKeyConfig) -> FunctionKeyConfig) {
         Prefs.setFunctionKey(this, change(Prefs.functionKey(this)))
         ShizukuBridge.pushFunctionKey(this)
+        renderSettings()
+    }
+
+    private fun saveHotkeys(change: (HotkeyConfig) -> HotkeyConfig) {
+        Prefs.setHotkeys(this, change(Prefs.hotkeys(this)))
+        ShizukuBridge.pushHotkeys(this)
         renderSettings()
     }
 
@@ -326,6 +361,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         KeyAction.Type.BRIGHTER -> R.string.key_action_brighter
         KeyAction.Type.DIMMER -> R.string.key_action_dimmer
         KeyAction.Type.APP -> R.string.key_action_app
+        KeyAction.Type.HOTKEY -> R.string.key_action_hotkey
     }
 
     private fun pickKeyAction(
@@ -410,6 +446,6 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             KeyAction.Type.BRIGHTER, KeyAction.Type.DIMMER,
             KeyAction.Type.HOME, KeyAction.Type.NONE,
         )
-        private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOME)
+        private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOTKEY, KeyAction.Type.HOME)
     }
 }

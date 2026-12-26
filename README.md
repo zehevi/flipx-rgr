@@ -4,7 +4,7 @@
 
 The RG Rotate has a swivel hinge with a built-in Hall sensor. Flipx-rgr listens for that sensor's state changes and routes the system home button to a different launcher depending on whether the hinge is open or closed — turning the physical flip into a one-handed gaming-vs-everyday-use toggle. Optionally also locks the screen rotation to match each hinge state.
 
-Flipx-rgr is a fork of [flipx](https://github.com/jlgrimes/flipx) by Jared Grimes. It adds opening any app instead of a launcher, switching from inside other apps, actions for the function key and shoulder buttons, screen timeouts and brightness by hinge state, and a guided Shizuku setup.
+Flipx-rgr is a fork of [flipx](https://github.com/jlgrimes/flipx) by Jared Grimes. It adds opening any app instead of a launcher, switching from inside other apps, actions and combinations for the function key and shoulder buttons, screen timeouts and brightness by hinge state, and a guided Shizuku setup.
 
 ## Requirements
 
@@ -74,11 +74,13 @@ Tap **Games and apps to leave alone** to pick the exceptions. Common emulators a
 Turn on **Use the function key** under **Features**, then choose what it does:
 
 - **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, brightness up or down, or go to your launcher or app. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
-- **Long press**: open an app, or go to your launcher or app.
+- **Long press**: open an app, go to your launcher or app, or use the key as a hotkey for other buttons.
 
 Without this setting, a long press makes Android replace Flipx-rgr as your default home with a stock launcher. With it on, Flipx-rgr hides the key from Android while you hold it. It uses its own accessibility service for that, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on.
 
 If you hold another button in a game while you press the function key, the game may see that button released.
+
+**Hotkey for other buttons** gives the volume buttons, L1, L2, R1 and R2 a second function while you hold the function key. It works with the hinge open or closed, and in games too. At first, volume up and R1 raise the brightness, and volume down and L1 lower it; L2 and R2 stay normal. Change that under **While holding the function key**, which appears once you pick this option. A short press keeps its own action.
 
 ### 7. (Optional) Remap L1, L2, R1 and R2 while closed
 

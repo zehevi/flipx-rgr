@@ -52,6 +52,7 @@ class HingeUserService : IUserService.Stub {
         override fun onLongPress() = runKeyAction(functionKey.long)
     })
 
+    @Volatile private var hotkeys = HotkeyConfig()
     @Volatile private var shoulderButtons = ShoulderConfig()
     @Volatile private var frontApp: String? = null
 
@@ -195,9 +196,15 @@ class HingeUserService : IUserService.Stub {
         )
         Log.i(TAG, "function key := $functionKey")
         functionKeyWatcher.enabled = enabled
+        functionKeyWatcher.isHotkey = functionKey.isHotkey
         joypad.setRunning(functionKey.enabled || shoulderButtons.enabled)
         // Not on every reconnect: the shoulder buttons may need the blocker, and come later.
         if (enabled != wasEnabled) updateBlockerEnabled()
+    }
+
+    override fun setHotkeys(actions: List<String>?) {
+        hotkeys = HotkeyConfig.parse(actions)
+        Log.i(TAG, "hotkeys := ${hotkeys.encode()}")
     }
 
     override fun setShoulderButtons(enabled: Boolean, l1: String?, l2: String?, r1: String?, r2: String?) {
@@ -260,10 +267,20 @@ class HingeUserService : IUserService.Stub {
 
     /** Runs on the reader thread, which also carries the function key, so it hands off slow work. */
     private fun onShoulderPress(button: ShoulderButton) {
+        if (runHotkey(ComboButton.of(button))) return
         if (button !in activeButtons) return
         Log.i(TAG, "$button pressed in $frontApp")
         val action = shoulderButtons.action(button)
         worker.execute { runKeyAction(action) }
+    }
+
+    /** Runs [button]'s hotkey action if the function key is held. Returns whether it did. */
+    private fun runHotkey(button: ComboButton): Boolean {
+        val config = hotkeys
+        return button in config.used && functionKeyWatcher.onButton {
+            Log.i(TAG, "function key + $button pressed in $frontApp")
+            worker.execute { runKeyAction(config.action(button)) }
+        }
     }
 
     /** Shizuku restarts over the local ADB port, which closes if USB debugging is off, and only
@@ -332,6 +349,8 @@ class HingeUserService : IUserService.Stub {
         when (action.type) {
             KeyAction.Type.NONE -> Unit
             KeyAction.Type.HOME -> goHome()
+            // Only gets here if the OEM may have opened its own launcher, so replace that.
+            KeyAction.Type.HOTKEY -> goHome()
             KeyAction.Type.APP -> {
                 // The user asked for this app, so an owed switch mustn't pull them out of it.
                 if (action.pkg == openLauncherPkg || action.pkg == closeLauncherPkg) {
@@ -562,6 +581,10 @@ class HingeUserService : IUserService.Stub {
 
     private fun handle(rawLine: String) {
         val key = RawKey.parse(rawLine) ?: return
+        VOLUME_KEYS[key.code]?.let {
+            if (key.value == 1) runHotkey(it)
+            return
+        }
         val source = "code=0x${key.code.toString(16)} v=${key.value}"
         synchronized(lock) {
             val changed = when {
@@ -744,6 +767,8 @@ class HingeUserService : IUserService.Stub {
         private const val EVENT_DEVICE = "/dev/input/event2"
         private const val KEY_F12 = 0x58
         private const val KEY_F9  = 0x43
+        // The volume buttons are on the same device as the hinge.
+        private val VOLUME_KEYS = mapOf(0x73 to ComboButton.VOLUME_UP, 0x72 to ComboButton.VOLUME_DOWN)
 
         private const val FLAG_RECEIVER_FOREGROUND = "0x10000000"
 

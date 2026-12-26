@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 38
+    private const val SERVICE_VERSION = 41
 
     @Volatile var service: IUserService? = null
         private set
@@ -52,6 +52,7 @@ object ShizukuBridge {
                     }.onFailure { Log.w(TAG, "setLaunchers err: ${it.message}") }
                     pushSwitchRules(ctx)
                     pushFunctionKey(ctx)
+                    pushHotkeys(ctx)
                     pushShoulderButtons(ctx)
                     pushButtonBlocker()
                     pushScreenTimeouts(ctx)
@@ -158,6 +159,13 @@ object ShizukuBridge {
         runCatching {
             svc.setFunctionKey(c.enabled, c.shortOpen.encode(), c.shortClosed.encode(), c.long.encode())
         }.onFailure { Log.w(TAG, "setFunctionKey err: ${it.message}") }
+    }
+
+    /** Push the function key combinations to the running daemon. */
+    fun pushHotkeys(ctx: Context) {
+        val svc = service ?: return
+        runCatching { svc.setHotkeys(Prefs.hotkeys(ctx).encode()) }
+            .onFailure { Log.w(TAG, "setHotkeys err: ${it.message}") }
     }
 
     /** Push the shoulder button actions to the running daemon. */

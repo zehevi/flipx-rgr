@@ -6,6 +6,7 @@ oneway interface IButtonBlocker {
     /** The shoulder buttons to hide from apps from now on, encoded by ShoulderButton.mask. */
     void block(int mask) = 1;
 
-    /** Whether the function key is down. Hides it from Android's own handler while it is. */
+    /** Whether the function key is down. While it is, hides it from Android's own handler, and
+     *  hides the buttons that have a hotkey action. */
     void holdFunctionKey(boolean down) = 2;
 }

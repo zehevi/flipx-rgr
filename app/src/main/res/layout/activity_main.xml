@@ -91,6 +91,35 @@
             layout="@layout/row_switch" />
 
         <TextView
+            android:id="@+id/hotkeyHeader"
+            style="@style/SectionHeader"
+            android:text="@string/hotkey_header" />
+
+        <include
+            android:id="@+id/rowHotkeyVolumeUp"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowHotkeyVolumeDown"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowHotkeyL1"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowHotkeyL2"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowHotkeyR1"
+            layout="@layout/row_value" />
+
+        <include
+            android:id="@+id/rowHotkeyR2"
+            layout="@layout/row_value" />
+
+        <TextView
             style="@style/SectionHeader"
             android:text="@string/features_header" />
 
