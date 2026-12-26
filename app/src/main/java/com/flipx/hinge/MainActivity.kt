@@ -94,6 +94,14 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private fun setUpSwitches() {
         switch(
+            binding.swPause, R.string.pause_label, R.string.pause_note,
+            Prefs.pause(this).active
+        ) { on ->
+            Prefs.setPaused(this, on)
+            ShizukuBridge.pushPause(this)
+            renderStatus()
+        }
+        switch(
             binding.swLeaveApps, R.string.leave_apps_label, R.string.leave_apps_note,
             Prefs.switchRules(this).switchFromApps
         ) { on -> saveSwitchRules(Prefs.switchRules(this).copy(switchFromApps = on)) }
@@ -169,6 +177,9 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private fun renderStatus() {
         val step = SetupStep.next(this)
+        // The tile can change this while the screen is open.
+        val paused = Prefs.pause(this).active
+        binding.swPause.toggle.isChecked = paused
         // Binding the daemon takes a moment; don't report that as a problem.
         val connecting = step == SetupStep.START_WATCHER &&
             SystemClock.elapsedRealtime() - resumedAt < CONNECT_GRACE_MS
@@ -176,6 +187,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             when {
                 connecting -> R.string.status_connecting
                 step != null -> R.string.status_problem
+                paused -> R.string.status_paused
                 else -> R.string.status_ok
             }
         )

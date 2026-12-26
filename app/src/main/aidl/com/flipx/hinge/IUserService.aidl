@@ -42,4 +42,8 @@ interface IUserService {
 
     /** Opens an app the way a launcher icon does, so a running app resumes where it was. */
     boolean openApp(String componentName) = 16;
+
+    /** Stops flips from switching launchers. Home stays with the launcher for pausedOpen, which
+     *  is ignored when not paused. See Pause. */
+    void setPaused(boolean paused, boolean pausedOpen) = 17;
 }

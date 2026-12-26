@@ -26,6 +26,7 @@ class HingeUserService : IUserService.Stub {
     @Volatile private var openLauncherPkg: String = ""
     @Volatile private var closeLauncherPkg: String = ""
     @Volatile private var switchRules = SwitchRules()
+    @Volatile private var pause = Pause()
 
     @Volatile private var orientationLockEnabled: Boolean = false
     @Volatile private var screenTimeouts = ScreenTimeouts()
@@ -158,6 +159,22 @@ class HingeUserService : IUserService.Stub {
         switchRules = SwitchRules(switchFromApps, stay.orEmpty().toSet(), leave.orEmpty().toSet())
         Log.i(TAG, "switch rules := $switchRules")
         updateActiveButtons()
+    }
+
+    override fun setPaused(paused: Boolean, pausedOpen: Boolean) {
+        val old = pause
+        val new = Pause(if (paused) pausedOpen else null)
+        if (new == old) return
+        pause = new
+        Log.i(TAG, "pause := $new")
+        // Not on the caller's thread: that is the app's main thread, and a flip holds the lock
+        // while it waits for that thread to handle a broadcast.
+        Thread({
+            synchronized(lock) {
+                owedSwitch.onHomeMoved(old.homePosition(currentlyOpen), new.homePosition(currentlyOpen))
+                focusedAppPackage()?.let { onAppShown(it) }
+            }
+        }, "flipx-pause").apply { isDaemon = true }.start()
     }
 
     override fun setFunctionKey(enabled: Boolean, shortOpen: String?, shortClosed: String?, longPress: String?) {
@@ -472,9 +489,11 @@ class HingeUserService : IUserService.Stub {
     }
 
     private fun onAppShown(pkg: String) = synchronized(lock) {
-        val target = if (currentlyOpen) openLauncherPkg else closeLauncherPkg
-        val other = if (currentlyOpen) closeLauncherPkg else openLauncherPkg
+        val open = pause.homePosition(currentlyOpen)
+        val target = if (open) openLauncherPkg else closeLauncherPkg
+        val other = if (open) closeLauncherPkg else openLauncherPkg
         if (!owedSwitch.isDue(pkg, target, other)) return@synchronized
+        if (pause.active) return@synchronized // stays owed until the user resumes
         // The log line may be old by now; only act if that launcher is still the one in front.
         val focused = focusedAppPackage()
         if (focused != pkg) {
@@ -557,7 +576,9 @@ class HingeUserService : IUserService.Stub {
             applyRotation(isOpen)
         }
         broadcast(action)
-        owedSwitch.onFlip(switchedNow = maybeAutoSwitch())
+        // While paused Home doesn't follow the hinge, so this flip only counts on resuming.
+        if (pause.active) Log.i(TAG, "autoSwitch skipped: paused")
+        else owedSwitch.onFlip(switchedNow = maybeAutoSwitch())
         // After the switch, so it doesn't delay it.
         screenTimeouts.let { if (it.enabled) applyScreenTimeout(it.forHinge(isOpen)) }
         Log.i(TAG, "fired $action; state := ${stateName()} ($source)")

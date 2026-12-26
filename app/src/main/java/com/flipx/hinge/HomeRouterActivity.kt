@@ -24,9 +24,11 @@ class HomeRouterActivity : Activity() {
         if (intent?.hasExtra(HingeUserService.EXTRA_OPEN) == true) {
             Prefs.setHingeOpen(this, intent.getBooleanExtra(HingeUserService.EXTRA_OPEN, true))
         }
-        val open = Prefs.isHingeOpen(this)
+        val hingeOpen = Prefs.isHingeOpen(this)
+        val pause = Prefs.pause(this)
+        val open = pause.homePosition(hingeOpen)
         val target = if (open) Prefs.openLauncher(this) else Prefs.closeLauncher(this)
-        Log.i(TAG, "route: hingeOpen=$open target='$target'")
+        Log.i(TAG, "route: hingeOpen=$hingeOpen paused=${pause.active} target='$target'")
 
         val launched = if (target.isNotEmpty() && target != packageName) {
             launchTarget(target)

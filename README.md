@@ -91,7 +91,13 @@ Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for 
 
 Turn on **Set the screen timeout** under **Features** and pick a timeout under **When open** and **When closed**, for example 15 seconds closed and 10 minutes open. The choices are the ones Android's own display settings offer. Every flip then changes Android's screen timeout; turning the option off puts back the timeout you had before.
 
-### 9. (Important) Turn off other "launcher mode" toggles
+### 9. (Optional) Pause switching
+
+Turn on **Pause switching** at the top of Flipx-rgr to flip the hinge without changing launchers. Home then keeps opening the launcher you had when you paused, whichever way the hinge is. Rotation, screen timeouts and button actions still follow the hinge. The pause lasts until you turn it off, also after a reboot; Flipx-rgr then goes to the right launcher if you're on the wrong one.
+
+There is a quick settings tile for this too. To add it, swipe down twice from the top of the screen, tap the pencil, and drag **Flipx-rgr** up to the other tiles. Tap the tile to pause or resume; hold it to open Flipx-rgr.
+
+### 10. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. Flipx-rgr needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 

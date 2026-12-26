@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`, `TargetRows`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `Pause`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`, `TargetRows`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -26,7 +26,7 @@ Release builds are deliberately signed with the debug keystore so they upgrade d
 
 The code runs in two processes with different uids, and most of the design follows from that:
 
-- **App process** (normal uid): `MainActivity` (settings, grouped by hinge position), `StatusActivity` (setup details), `SetupStep` (what's missing and how to fix it, shared by both), `ShizukuSetupActivity` (installs and sets up Shizuku-Next), `HomeRouterActivity` (the HOME activity), `ButtonBlocker` (accessibility service), `HingeReceiver`, `BootReceiver`, `ShizukuBridge` (binds the daemon), `Prefs`.
+- **App process** (normal uid): `MainActivity` (settings, grouped by hinge position), `StatusActivity` (setup details), `SetupStep` (what's missing and how to fix it, shared by both), `ShizukuSetupActivity` (installs and sets up Shizuku-Next), `HomeRouterActivity` (the HOME activity), `PauseTile` (quick settings tile), `ButtonBlocker` (accessibility service), `HingeReceiver`, `BootReceiver`, `ShizukuBridge` (binds the daemon), `Prefs`.
 - **Daemon** (`HingeUserService`, shell uid): a Shizuku UserService with `daemon(true)`, so it outlives the app process. It cannot read `Prefs`; its configuration lives in in-memory fields that the app pushes over AIDL (`IUserService.aidl`). It does its work by spawning shell tools (`getevent`, `am`, `wm`, `cmd role`, `dumpsys`).
 
 Flow on a hinge flip:
@@ -42,6 +42,8 @@ Flow on a hinge flip:
 
 After a boot the first launcher is chosen before the daemon runs, from the state saved in `Prefs`. When the daemon starts it reads the real position and treats the switch as owed, which corrects a wrong launcher.
 
+Pausing (`Pause`, from the tile or `MainActivity`) stops steps 4 and 6 and keeps Home at the position the hinge had when pausing. That position is saved in `Prefs` and sent to the daemon; the real one is still tracked, and everything else follows it. `OwedSwitch` works with the position Home uses, so flips while paused don't touch it. When Home's position changes on resuming, the switch is owed.
+
 Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): the OEM key handler can't be blocked. A short press is free to use, but holding it ~400 ms makes the OEM give the HOME role to a stock launcher and open it. For a long press the daemon waits for that, takes the role back with `cmd role add-role-holder`, then runs the user's action.
 
 Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3` to both this and the function key. The daemon keeps `activeButtons`, the buttons remapped at this moment (hinge closed, and the app in front isn't one that `SwitchRules.staysIn`), and runs an action only for those. It sends the same set to `ButtonBlocker`, an accessibility service in the app process that hides those presses from the app in front. The daemon turns that service on and off by editing `enabled_accessibility_services`. Without the service the actions still run, but the app gets the press too.
@@ -51,7 +53,8 @@ Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3`
 - **Bump `SERVICE_VERSION` in `ShizukuBridge.kt` on every change to `HingeUserService` or the AIDL.** Otherwise Shizuku keeps running the old daemon after the new APK is installed, and the change appears to do nothing.
 - `ButtonBlocker` must request the key filter only while it blocks something. The filter sends every key press through flipx's main thread (about 2 ms), and games must not pay for that. Android also drops input in progress whenever the filter goes on or off, so don't toggle it needlessly.
 - **A new daemon setting needs three pieces:** a `Prefs` entry, an AIDL setter, and calls to that setter both when the user changes it and in `ShizukuBridge.onServiceConnected`, which resyncs a fresh daemon.
-- Don't send the app a broadcast and wait for it (`writeState`) inside an AIDL call. The app calls from its main thread, which also has to run the receiver.
+- `pushPause` must run before `startWatch` in `onServiceConnected`, or the correction at daemon start switches launchers while paused.
+- Don't send the app a broadcast and wait for it (`writeState`) inside an AIDL call, and don't take `lock` there, which a flip holds during that wait. The app calls from its main thread, which also has to run the receiver.
 - AIDL methods have explicit transaction ids. Give new methods a new id, and leave `destroy() = 16777114` alone, since Shizuku reserves it.
 - `ShizukuDownload` only accepts an APK signed with Shizuku-Next's certificate, which is pinned in the code. Shizuku gets shell access, so never loosen that check.
 - `ShizukuSettingsFile` follows the format of `SettingsBackup` in Shizuku-Next's source. Restoring a file there replaces all settings, so only offer it for installs that flipx started. To check a change safely, load the file in Shizuku and cancel at the confirmation, which shows how many settings it read.
