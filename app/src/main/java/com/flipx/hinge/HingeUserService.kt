@@ -1,6 +1,8 @@
 package com.flipx.hinge
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Bundle
 import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
@@ -48,8 +50,8 @@ class HingeUserService : IUserService.Stub {
         override fun blockKey(down: Boolean): Boolean = synchronized(buttonsLock) {
             toBlocker { it.holdFunctionKey(down) }
         }
-        override fun onShortPress() = runKeyAction(functionKey.short(currentlyOpen))
-        override fun onLongPress() = runKeyAction(functionKey.long)
+        override fun onShortPress() = runFunctionKey(functionKey.short(currentlyOpen))
+        override fun onLongPress() = runFunctionKey(functionKey.long)
     })
 
     @Volatile private var hotkeys = HotkeyConfig()
@@ -342,6 +344,37 @@ class HingeUserService : IUserService.Stub {
     private fun stepBrightness(up: Boolean) {
         val current = readBrightness() ?: return
         Brightness.step(current, up)?.let { setBrightness(current, it) }
+    }
+
+    /** A press that opens an app takes the user back if that app is in front already. */
+    private fun runFunctionKey(action: KeyAction) {
+        if (action.type == KeyAction.Type.APP && action.pkg == frontApp) leaveApp(action.pkg)
+        else runKeyAction(action)
+    }
+
+    /** Goes back to whatever was used before [pkg]. */
+    private fun leaveApp(pkg: String) {
+        val recents = runShell("/system/bin/dumpsys", "activity", "recents").orEmpty()
+        val before = RecentApps.before(pkg, RecentApps.parse(recents))
+        Log.i(TAG, "leaving $pkg, before it: $before")
+        // The hinge may have moved since a launcher was shown, so Home decides which one it is now.
+        val app = before?.takeIf { it.isApp && it.pkg != openLauncherPkg && it.pkg != closeLauncherPkg }
+        if (app == null || !showTask(app.id)) goHome()
+    }
+
+    /** Does what tapping the task in the recent apps screen does. Opening the app by its icon isn't
+     *  the same: RetroArch's leads to its menu, not to the running game. No shell command does this. */
+    @SuppressLint("PrivateApi")
+    private fun showTask(id: Int): Boolean = try {
+        val service = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)!!
+        val result = service.javaClass.getMethod("startActivityFromRecents", Int::class.java, Bundle::class.java)
+            .invoke(service, id, null) as Int
+        Log.i(TAG, "showing task $id: result $result")
+        result >= 0
+    } catch (e: Exception) {
+        // The task may be gone by now.
+        Log.w(TAG, "showing task $id failed: ${e.cause ?: e}")
+        false
     }
 
     private fun runKeyAction(action: KeyAction) {

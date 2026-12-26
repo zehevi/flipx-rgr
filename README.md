@@ -76,6 +76,8 @@ Turn on **Use the function key** under **Features**, then choose what it does:
 - **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, brightness up or down, or go to your launcher or app. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
 - **Long press**: open an app, go to your launcher or app, or use the key as a hotkey for other buttons.
 
+If the app a press opens is already in front, that press takes you back to the app or game you used before it, exactly as you left it, or to your launcher. So one key can switch between a game and your music player.
+
 Without this setting, a long press makes Android replace Flipx-rgr as your default home with a stock launcher. With it on, Flipx-rgr hides the key from Android while you hold it. It uses its own accessibility service for that, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on.
 
 If you hold another button in a game while you press the function key, the game may see that button released.
