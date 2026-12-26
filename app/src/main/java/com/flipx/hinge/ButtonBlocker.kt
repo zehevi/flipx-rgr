@@ -10,7 +10,8 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Hides remapped shoulder buttons from the app in front.
+ * Hides remapped shoulder buttons from the app in front, and the function key from Android's
+ * own handler, which would replace flipx as the home app (see [FunctionKeyWatcher]).
  *
  * It only blocks. The daemon decides which buttons are remapped right now, runs their actions,
  * and switches this service on and off. Without this service the actions still run, but the app
@@ -20,10 +21,16 @@ class ButtonBlocker : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
     private val presses = BlockedPresses()
+    private var functionKeyDown = false
+    private val functionKeyTimeout = Runnable { setFunctionKeyDown(false) }
 
     val binder: IButtonBlocker = object : IButtonBlocker.Stub() {
         override fun block(mask: Int) {
             main.post { setBlocked(ShoulderButton.fromMask(mask)) }
+        }
+
+        override fun holdFunctionKey(down: Boolean) {
+            main.post { setFunctionKeyDown(down) }
         }
     }
 
@@ -42,25 +49,51 @@ class ButtonBlocker : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** With nothing to block, the key filter is off and presses don't pass through flipx at all. */
     private fun setBlocked(buttons: Set<ShoulderButton>) {
         presses.blocked = buttons
-        val info = serviceInfo ?: return
-        val filter = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        val flags = if (buttons.isEmpty()) info.flags and filter.inv() else info.flags or filter
-        if (flags != info.flags) {
-            info.flags = flags
-            serviceInfo = info
-        }
+        updateFilter()
         Log.i(TAG, "blocking $buttons")
     }
 
+    /** The filter only has to be on by the time the OEM handler reacts, half a second into the
+     *  press. Android forgets held keys when the filter goes on, so the handler never sees that
+     *  this one stayed down. */
+    private fun setFunctionKeyDown(down: Boolean) {
+        main.removeCallbacks(functionKeyTimeout)
+        // In case the release never arrives. The handler has forgotten the press by then.
+        if (down) main.postDelayed(functionKeyTimeout, FUNCTION_KEY_TIMEOUT_MS)
+        if (down == functionKeyDown) return
+        functionKeyDown = down
+        updateFilter()
+    }
+
+    /** With nothing to block, the key filter is off and presses don't pass through flipx at all. */
+    private fun updateFilter() {
+        val info = serviceInfo ?: return
+        val filter = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        val wanted = functionKeyDown || presses.blocked.isNotEmpty()
+        val flags = if (wanted) info.flags or filter else info.flags and filter.inv()
+        if (flags == info.flags) return
+        info.flags = flags
+        serviceInfo = info
+        Log.i(TAG, "key filter ${if (wanted) "on" else "off"}")
+    }
+
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        val button = BUTTONS[event.keyCode] ?: return false
+        val isFunctionKey = event.keyCode == KeyEvent.KEYCODE_F10
+        val button = BUTTONS[event.keyCode]
+        if (button == null && !isFunctionKey) return false
         // The daemon only listens to the built-in gamepad, so leave other controllers alone.
         val device = event.device
         if (device == null || device.vendorId != VENDOR || device.productId != PRODUCT) return false
         val down = event.action == KeyEvent.ACTION_DOWN
+        if (button == null) {
+            // Not only while functionKeyDown: if the filter was on already, the press gets here
+            // before the daemon reports it.
+            val block = Prefs.functionKey(this).enabled
+            if (block) Log.d(TAG, "blocked function key ${if (down) "press" else "release"}")
+            return block
+        }
         val block = presses.onKey(button, down)
         if (block && down) {
             Log.d(TAG, "blocked $button after ${SystemClock.uptimeMillis() - event.eventTime} ms")
@@ -77,6 +110,8 @@ class ButtonBlocker : AccessibilityService() {
         // "retrogame_joypad"
         private const val VENDOR = 0x484b
         private const val PRODUCT = 0x1101
+
+        private const val FUNCTION_KEY_TIMEOUT_MS = 10_000L
 
         private val BUTTONS = mapOf(
             KeyEvent.KEYCODE_BUTTON_L1 to ShoulderButton.L1,

@@ -5,4 +5,7 @@ package com.flipx.hinge;
 oneway interface IButtonBlocker {
     /** The shoulder buttons to hide from apps from now on, encoded by ShoulderButton.mask. */
     void block(int mask) = 1;
+
+    /** Whether the function key is down. Hides it from Android's own handler while it is. */
+    void holdFunctionKey(boolean down) = 2;
 }
