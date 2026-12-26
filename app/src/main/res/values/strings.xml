@@ -104,6 +104,8 @@
     <string name="key_action_previous">Previous track</string>
     <string name="key_action_forward_10">Forward 10 seconds</string>
     <string name="key_action_back_10">Back 10 seconds</string>
+    <string name="key_action_brighter">Brightness up</string>
+    <string name="key_action_dimmer">Brightness down</string>
     <string name="key_action_app">Open an app…</string>
 
     <string name="l1_label">L1 button</string>
@@ -120,6 +122,9 @@
     <string name="timeout_closed_title">Screen timeout when closed</string>
     <string name="timeout_feature_label">Set the screen timeout</string>
     <string name="timeout_note">Turning this off puts back your previous timeout</string>
+
+    <string name="brightness_label">Remember brightness for open and closed</string>
+    <string name="brightness_note">Adjust it as usual. A flip brings back the level you last used in that position</string>
 
     <string name="leave_apps_label">Leave apps when flipping</string>
     <string name="leave_apps_note">When off, a flip only switches if you\'re in a launcher or app you picked</string>

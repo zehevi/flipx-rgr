@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `Pause`, `HomeClaim`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`, `TargetRows`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `Pause`, `HomeClaim`, `KeyAction`, `Brightness`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`, `TargetRows`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -48,6 +48,8 @@ Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): held for 50
 
 Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3` to both this and the function key. The daemon keeps `activeButtons`, the buttons remapped at this moment (hinge closed, and the app in front isn't one that `SwitchRules.staysIn`), and runs an action only for those. It sends the same set to `ButtonBlocker`, an accessibility service in the app process that hides those presses from the app in front. The daemon turns that service on and off by editing `enabled_accessibility_services`. Without the service the actions still run, but the app gets the press too.
 
+Brightness (`BrightnessMemory`): on each flip the daemon saves the current level for the position being left and restores the other one. It works from `shownOpen`, the position the level on screen belongs to, so a wrong hinge reading can't save a level for the wrong position. The daemon's copy is the newest; it sends each change to the app (`ACTION_BRIGHTNESS`), which only hands it back to a new daemon.
+
 ## Rules when changing code
 
 - **Bump `SERVICE_VERSION` in `ShizukuBridge.kt` on every change to `HingeUserService` or the AIDL.** Otherwise Shizuku keeps running the old daemon after the new APK is installed, and the change appears to do nothing.
@@ -73,6 +75,7 @@ Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3`
 - Shell can read `/dev/input/event*` but not write to them (`sendevent` is denied). To simulate buttons, register a virtual pad with `/system/bin/uinput`; the daemon doesn't see it, but apps and `ButtonBlocker` do.
 - **The OEM power saver force-stops flipx** 80 seconds or more after the screen goes off ("lock screen and clean up apps" in the events log), unless it's excluded from battery optimization. Shizuku restarts the app each time, so the kills repeat and can swallow the `writeState` broadcast of a flip. `SetupStep.ALLOW_BATTERY` asks for the exclusion. The code is `BackgroundCleanHelper` in `/system/framework/unisoc-services.jar`.
 - The OEM switches the whole gamepad off while the screen is off (`singleadc-joypad/enable`, not writable by shell), so neither the function key nor the shoulder buttons can work then.
+- **Don't use `KEYCODE_BRIGHTNESS_UP`/`DOWN`.** They change the level, but also open SystemUI's `BrightnessDialog`, an activity that takes the focus from a game and stays until it's dismissed. The daemon writes `screen_brightness` instead. The device has no light sensor, so there is no automatic brightness to work around.
 - **Launch targets through their LAUNCHER intent, not HOME.** ES-DE's HOME activity reloads on every launch, while its LAUNCHER activity stays warm. HOME is only the fallback for launchers with no LAUNCHER entry.
 - **Launchers and ordinary apps are launched differently.** `launchComponent` reorders the launcher's main activity to the front, which keeps ES-DE warm. In an ordinary app that would cover the screen the user left, so `openApp` sends what a launcher icon sends. `Launchers.isHomeApp` decides, and also counts turned-off HOME activities, because ES-DE turns its own off outside launcher mode. The picker's groups come from `listHomeApps`, which doesn't, so ES-DE can be listed under Apps and still be launched as a launcher.
 - **ES-DE's 648×720 letterbox cannot be fixed without root.** `wm set-ignore-orientation-request`, `policy_control immersive.full`, `am compat` overrides and alternative intent routing were all tried and have no effect on this build.

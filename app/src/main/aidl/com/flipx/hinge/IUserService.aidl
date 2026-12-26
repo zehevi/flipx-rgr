@@ -46,4 +46,8 @@ interface IUserService {
     /** Stops flips from switching launchers. Home stays with the launcher for pausedOpen, which
      *  is ignored when not paused. See Pause. */
     void setPaused(boolean paused, boolean pausedOpen) = 17;
+
+    /** Keeps a separate brightness for each hinge position. The levels, encoded by
+     *  BrightnessMemory, only count when this turns it on: after that the daemon's are newer. */
+    void rememberBrightness(boolean enabled, String levels) = 18;
 }

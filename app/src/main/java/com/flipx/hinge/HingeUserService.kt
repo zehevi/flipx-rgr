@@ -64,9 +64,14 @@ class HingeUserService : IUserService.Stub {
      *  for its whole sequence. */
     private val buttonsLock = Any()
     private val shoulderPresses = ShoulderPresses()
-    private val shoulderActions = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "flipx-shoulder-buttons").apply { isDaemon = true }
+
+    /** For slow work that mustn't hold up a key press or a flip. Runs it in order. */
+    private val worker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "flipx-worker").apply { isDaemon = true }
     }
+
+    /** Null when the feature is off. Only touched on [worker]. */
+    private var brightness: BrightnessMemory? = null
 
     private val joypad = JoypadReader { line ->
         functionKeyWatcher.onLine(line)
@@ -209,7 +214,7 @@ class HingeUserService : IUserService.Stub {
         updateBlockerEnabled()
     }
 
-    private fun updateBlockerEnabled() = shoulderActions.execute {
+    private fun updateBlockerEnabled() = worker.execute {
         setBlockerEnabled(functionKey.enabled || shoulderButtons.remapped.isNotEmpty())
     }
 
@@ -258,7 +263,7 @@ class HingeUserService : IUserService.Stub {
         if (button !in activeButtons) return
         Log.i(TAG, "$button pressed in $frontApp")
         val action = shoulderButtons.action(button)
-        shoulderActions.execute { runKeyAction(action) }
+        worker.execute { runKeyAction(action) }
     }
 
     /** Shizuku restarts over the local ADB port, which closes if USB debugging is off, and only
@@ -288,6 +293,40 @@ class HingeUserService : IUserService.Stub {
         Log.i(TAG, "screen timeout := $ms ms ${if (ok) "ok" else "failed"}")
     }
 
+    override fun rememberBrightness(enabled: Boolean, levels: String?) = worker.execute {
+        if (enabled == (brightness != null)) return@execute
+        Log.i(TAG, "remember brightness := $enabled ($levels)")
+        brightness = if (enabled) BrightnessMemory.parse(levels) else null
+        followBrightness(currentlyOpen)
+    }
+
+    /** Saves the brightness for the position the hinge left, and restores the one for [isOpen]. */
+    private fun followBrightness(isOpen: Boolean) {
+        val old = brightness ?: return
+        val current = readBrightness() ?: return
+        val new = old.moved(isOpen, current)
+        if (new == old) return
+        brightness = new
+        new.level(isOpen)?.takeIf { it != current }?.let { setBrightness(current, it) }
+        // Only the app can keep it across a reboot.
+        sendToApp(ACTION_BRIGHTNESS, "--es", EXTRA_BRIGHTNESS, new.encode())
+    }
+
+    private fun readBrightness(): Int? =
+        runShell("/system/bin/settings", "get", "system", Brightness.KEY)?.toIntOrNull()
+
+    private fun setBrightness(from: Int, to: Int) {
+        val ok = runShell("/system/bin/settings", "put", "system", Brightness.KEY, to.toString()) != null
+        Log.i(TAG, "brightness: $from -> $to ${if (ok) "ok" else "failed"}")
+    }
+
+    /** Not Android's own brightness keys: they open a slider that takes the focus from the app
+     *  in front, and keeps it until it's dismissed. */
+    private fun stepBrightness(up: Boolean) {
+        val current = readBrightness() ?: return
+        Brightness.step(current, up)?.let { setBrightness(current, it) }
+    }
+
     private fun runKeyAction(action: KeyAction) {
         Log.i(TAG, "button action: ${action.encode()}")
         when (action.type) {
@@ -309,6 +348,8 @@ class HingeUserService : IUserService.Stub {
             KeyAction.Type.PREVIOUS -> mediaKey("PREVIOUS")
             KeyAction.Type.FORWARD_10 -> jump(JUMP_MS, "FAST_FORWARD")
             KeyAction.Type.BACK_10 -> jump(-JUMP_MS, "REWIND")
+            KeyAction.Type.BRIGHTER -> stepBrightness(up = true)
+            KeyAction.Type.DIMMER -> stepBrightness(up = false)
         }
     }
 
@@ -595,6 +636,7 @@ class HingeUserService : IUserService.Stub {
         else owedSwitch.onFlip(switchedNow = maybeAutoSwitch())
         // After the switch, so it doesn't delay it.
         screenTimeouts.let { if (it.enabled) applyScreenTimeout(it.forHinge(isOpen)) }
+        worker.execute { followBrightness(isOpen) }
         Log.i(TAG, "fired $action; state := ${stateName()} ($source)")
     }
 
@@ -657,24 +699,26 @@ class HingeUserService : IUserService.Stub {
         }
     }
 
-    private fun writeState(open: Boolean) {
+    private fun writeState(open: Boolean) = sendToApp(if (open) ACTION_OPEN else ACTION_CLOSE)
+
+    /** Sends [HingeReceiver] a broadcast and waits until it has handled it. */
+    private fun sendToApp(action: String, vararg extras: String) {
         try {
-            val action = if (open) ACTION_OPEN else ACTION_CLOSE
             val proc = ProcessBuilder(
                 "/system/bin/am", "broadcast",
                 "--include-stopped-packages",
                 // Without this it queues behind every app's BOOT_COMPLETED, 10 s after a boot.
                 "-f", FLAG_RECEIVER_FOREGROUND,
                 "-n", "com.flipx.hinge/.HingeReceiver",
-                "-a", action
+                "-a", action, *extras
             ).redirectErrorStream(true).start()
             proc.waitFor()
             if (proc.exitValue() != 0) {
                 val out = proc.inputStream.bufferedReader().readText().trim()
-                Log.w(TAG, "am broadcast (state) exit=${proc.exitValue()} out=$out")
+                Log.w(TAG, "am broadcast ($action) exit=${proc.exitValue()} out=$out")
             }
         } catch (e: Exception) {
-            Log.w(TAG, "writeState failed: ${e.message}")
+            Log.w(TAG, "sending $action failed: ${e.message}")
         }
     }
 
@@ -716,6 +760,8 @@ class HingeUserService : IUserService.Stub {
 
         const val ACTION_OPEN = "flipx.HINGE_OPEN"
         const val ACTION_CLOSE = "flipx.HINGE_CLOSE"
+        const val ACTION_BRIGHTNESS = "flipx.BRIGHTNESS"
+        const val EXTRA_BRIGHTNESS = "flipx.brightness"
         const val EXTRA_OPEN = "flipx.hinge_open"
     }
 }

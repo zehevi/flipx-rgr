@@ -126,6 +126,13 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         ) { on ->
             saveScreenTimeouts { if (on) it.turnedOn(TimeoutChoices.current(this)) else it.copy(enabled = false) }
         }
+        switch(
+            binding.swBrightness, R.string.brightness_label, R.string.brightness_note,
+            Prefs.rememberBrightness(this)
+        ) { on ->
+            Prefs.setRememberBrightness(this, on)
+            ShizukuBridge.pushBrightness(this)
+        }
     }
 
     private fun row(row: RowValueBinding, label: Int, onClick: () -> Unit) {
@@ -316,6 +323,8 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         KeyAction.Type.PREVIOUS -> R.string.key_action_previous
         KeyAction.Type.FORWARD_10 -> R.string.key_action_forward_10
         KeyAction.Type.BACK_10 -> R.string.key_action_back_10
+        KeyAction.Type.BRIGHTER -> R.string.key_action_brighter
+        KeyAction.Type.DIMMER -> R.string.key_action_dimmer
         KeyAction.Type.APP -> R.string.key_action_app
     }
 
@@ -398,6 +407,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             KeyAction.Type.APP, KeyAction.Type.PLAY_PAUSE, KeyAction.Type.STOP,
             KeyAction.Type.NEXT, KeyAction.Type.PREVIOUS,
             KeyAction.Type.FORWARD_10, KeyAction.Type.BACK_10,
+            KeyAction.Type.BRIGHTER, KeyAction.Type.DIMMER,
             KeyAction.Type.HOME, KeyAction.Type.NONE,
         )
         private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOME)

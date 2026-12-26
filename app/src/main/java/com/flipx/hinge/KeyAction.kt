@@ -12,6 +12,8 @@ data class KeyAction(val type: Type, val pkg: String = "") {
         PREVIOUS("previous"),
         FORWARD_10("forward-10"),
         BACK_10("back-10"),
+        BRIGHTER("brighter"),
+        DIMMER("dimmer"),
         APP("app"),
     }
 

@@ -87,6 +87,7 @@
             <intent-filter>
                 <action android:name="flipx.HINGE_OPEN" />
                 <action android:name="flipx.HINGE_CLOSE" />
+                <action android:name="flipx.BRIGHTNESS" />
             </intent-filter>
         </receiver>
 

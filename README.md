@@ -4,7 +4,7 @@
 
 The RG Rotate has a swivel hinge with a built-in Hall sensor. Flipx-rgr listens for that sensor's state changes and routes the system home button to a different launcher depending on whether the hinge is open or closed — turning the physical flip into a one-handed gaming-vs-everyday-use toggle. Optionally also locks the screen rotation to match each hinge state.
 
-Flipx-rgr is a fork of [flipx](https://github.com/jlgrimes/flipx) by Jared Grimes. It adds opening any app instead of a launcher, switching from inside other apps, actions for the function key and shoulder buttons, screen timeouts by hinge state, and a guided Shizuku setup.
+Flipx-rgr is a fork of [flipx](https://github.com/jlgrimes/flipx) by Jared Grimes. It adds opening any app instead of a launcher, switching from inside other apps, actions for the function key and shoulder buttons, screen timeouts and brightness by hinge state, and a guided Shizuku setup.
 
 ## Requirements
 
@@ -73,7 +73,7 @@ Tap **Games and apps to leave alone** to pick the exceptions. Common emulators a
 
 Turn on **Use the function key** under **Features**, then choose what it does:
 
-- **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, or go to your launcher or app. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
+- **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, brightness up or down, or go to your launcher or app. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
 - **Long press**: open an app, or go to your launcher or app.
 
 Without this setting, a long press makes Android replace Flipx-rgr as your default home with a stock launcher. With it on, Flipx-rgr hides the key from Android while you hold it. It uses its own accessibility service for that, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on.
@@ -93,13 +93,19 @@ Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for 
 
 Turn on **Set the screen timeout** under **Features** and pick a timeout under **When open** and **When closed**, for example 15 seconds closed and 10 minutes open. The choices are the ones Android's own display settings offer. Every flip then changes Android's screen timeout; turning the option off puts back the timeout you had before.
 
-### 9. (Optional) Pause switching
+### 9. (Optional) Remember the brightness
 
-Turn on **Pause switching** at the top of Flipx-rgr to flip the hinge without changing launchers. Home then keeps opening the launcher you had when you paused, whichever way the hinge is. Rotation, screen timeouts and button actions still follow the hinge. The pause lasts until you turn it off, also after a reboot; Flipx-rgr then goes to the right launcher if you're on the wrong one.
+Turn on **Remember brightness for open and closed** under **Features** and keep adjusting the brightness as you always do. Each flip saves the level you had and brings back the one you last used in the new position. Both positions start at the level you have when you turn it on.
+
+You can also change the brightness with buttons: pick **Brightness up** or **Brightness down** as an action for the function key or a shoulder button. There are ten steps.
+
+### 10. (Optional) Pause switching
+
+Turn on **Pause switching** at the top of Flipx-rgr to flip the hinge without changing launchers. Home then keeps opening the launcher you had when you paused, whichever way the hinge is. Rotation, screen timeouts, brightness and button actions still follow the hinge. The pause lasts until you turn it off, also after a reboot; Flipx-rgr then goes to the right launcher if you're on the wrong one.
 
 There is a quick settings tile for this too. To add it, swipe down twice from the top of the screen, tap the pencil, and drag **Flipx-rgr** up to the other tiles. Tap the tile to pause or resume; hold it to open Flipx-rgr.
 
-### 10. (Important) Turn off other "launcher mode" toggles
+### 11. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. Flipx-rgr needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 
@@ -158,7 +164,7 @@ If `state := ... via receiver` is missing, make sure you installed the latest AP
 The device's power saver may be stopping Flipx-rgr. Tap **Status** and check that it says "Excluded from battery optimization: yes". If it doesn't, use the button at the top of that screen.
 
 **My launcher is under "Apps" in the picker, not under "Launchers".**
-Pick it there; it works the same. Apps like ES-DE only count as a launcher for Android while their own "launcher mode" is on, and you should [leave that off](#9-important-turn-off-other-launcher-mode-toggles).
+Pick it there; it works the same. Apps like ES-DE only count as a launcher for Android while their own "launcher mode" is on, and you should [leave that off](#11-important-turn-off-other-launcher-mode-toggles).
 
 **The app I want isn't in the picker.**
 The picker lists launchers and apps with an icon. An app that has neither can't be opened by Flipx-rgr.

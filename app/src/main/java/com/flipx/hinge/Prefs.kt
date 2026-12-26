@@ -22,6 +22,8 @@ object Prefs {
     private const val KEY_TIMEOUT_OPEN = "timeout_open"
     private const val KEY_TIMEOUT_CLOSED = "timeout_closed"
     private const val KEY_TIMEOUT_ORIGINAL = "timeout_original"
+    private const val KEY_BRIGHTNESS_ENABLED = "brightness_enabled"
+    private const val KEY_BRIGHTNESS_MEMORY = "brightness_memory"
     private const val KEY_SHIZUKU_SETUP = "shizuku_setup_active"
     private const val KEY_SHIZUKU_SETTINGS = "shizuku_settings_skipped"
 
@@ -128,6 +130,20 @@ object Prefs {
             .putInt(KEY_TIMEOUT_CLOSED, timeouts.closedMs)
             .putInt(KEY_TIMEOUT_ORIGINAL, timeouts.originalMs)
             .apply()
+    }
+
+    fun rememberBrightness(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BRIGHTNESS_ENABLED, false)
+
+    /** Forgets the levels, so that both positions start at the current one. */
+    fun setRememberBrightness(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_BRIGHTNESS_ENABLED, enabled).remove(KEY_BRIGHTNESS_MEMORY).apply()
+    }
+
+    fun brightnessMemory(ctx: Context): BrightnessMemory =
+        BrightnessMemory.parse(prefs(ctx).getString(KEY_BRIGHTNESS_MEMORY, null))
+
+    fun setBrightnessMemory(ctx: Context, memory: BrightnessMemory) {
+        prefs(ctx).edit().putString(KEY_BRIGHTNESS_MEMORY, memory.encode()).apply()
     }
 
     /** Whether the user started setting up Shizuku and hasn't got it working with flipx yet. */
