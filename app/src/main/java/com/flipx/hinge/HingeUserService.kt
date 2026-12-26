@@ -593,12 +593,15 @@ class HingeUserService : IUserService.Stub {
         null
     }
 
+    /** Carries the hinge position, because the app may have been killed before it could save the
+     *  one from [writeState]. */
     private fun goHome() {
         try {
             ProcessBuilder(
                 "/system/bin/am", "start",
                 "-a", "android.intent.action.MAIN",
-                "-c", "android.intent.category.HOME"
+                "-c", "android.intent.category.HOME",
+                "--ez", EXTRA_OPEN, currentlyOpen.toString()
             ).redirectErrorStream(true).start()
         } catch (e: Exception) {
             Log.w(TAG, "goHome failed: ${e.message}")
@@ -664,5 +667,6 @@ class HingeUserService : IUserService.Stub {
 
         const val ACTION_OPEN = "flipx.HINGE_OPEN"
         const val ACTION_CLOSE = "flipx.HINGE_CLOSE"
+        const val EXTRA_OPEN = "flipx.hinge_open"
     }
 }

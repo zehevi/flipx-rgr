@@ -48,6 +48,7 @@ Open Flipx-rgr. The top line shows whether it's running. While something is miss
    - **When closed → Launcher:** your everyday launcher (e.g. the stock Anbernic launcher).
    - The picker shows every installed app that declares `category.HOME`. If an app you want isn't there, it doesn't qualify as a launcher and can't be routed to.
 4. **Make Flipx-rgr the default home** — tap **"Make Flipx-rgr the home"**. Silent (no system chooser dialog) because it goes through Shizuku.
+5. **Turn off battery optimization for Flipx-rgr** — tap **"Turn off for Flipx-rgr"**, then **Allow**. Otherwise the device's power saver can stop Flipx-rgr while the screen is off.
 
 That's it. Press home or flip the hinge — Flipx-rgr routes you to the right launcher based on hinge state.
 
@@ -142,6 +143,9 @@ foreground=<pkg> onLauncher=true ...
 launched via Shizuku: <component>
 ```
 If `state := ... via receiver` is missing, make sure you installed the latest APK and that the Shizuku daemon was restarted to pick up the new code (in Flipx-rgr, tap **Status**, then stop and start the watcher).
+
+**Opening the hinge after a while sometimes shows the wrong launcher.**
+The device's power saver may be stopping Flipx-rgr. Tap **Status** and check that it says "Excluded from battery optimization: yes". If it doesn't, use the button at the top of that screen.
 
 **I want to use a launcher that doesn't show up in the picker.**
 Flipx-rgr's picker only lists apps that declare `category.HOME`. Apps like ES-DE only declare it when their internal "launcher mode" is enabled — turn that on in ES-DE settings first, then reopen the picker.

@@ -11,15 +11,19 @@ class HomeRouterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         overridePendingTransition(0, 0)
-        route()
+        route(intent)
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        route()
+        route(intent)
     }
 
-    private fun route() {
+    private fun route(intent: Intent?) {
+        // The daemon sends the position along. A normal home press doesn't have it.
+        if (intent?.hasExtra(HingeUserService.EXTRA_OPEN) == true) {
+            Prefs.setHingeOpen(this, intent.getBooleanExtra(HingeUserService.EXTRA_OPEN, true))
+        }
         val open = Prefs.isHingeOpen(this)
         val target = if (open) Prefs.openLauncher(this) else Prefs.closeLauncher(this)
         Log.i(TAG, "route: hingeOpen=$open target='$target'")
