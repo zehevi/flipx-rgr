@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `Pause`, `HomeClaim`, `FunctionKeyWatcher`, `Hotkeys`, `KeyAction`, `Brightness`, `ScreenTimeouts`, `OemRotation`, `OemHinge`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`, `TargetRows`, `RecentApps`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `Pause`, `HomeClaim`, `FunctionKeyWatcher`, `Hotkeys`, `KeyAction`, `Brightness`, `ScreenTimeouts`, `OemRotation`, `OemHinge`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`, `TargetRows`, `RecentApps`, `UncoveredLauncher`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -37,6 +37,7 @@ Flow on a hinge flip:
 4. `maybeAutoSwitch` fires a HOME intent if `SwitchRules` allows it: always from flipx or a configured target (even an emulator), and from other apps only when the user has enabled that and the app isn't marked "stay". Known emulators are "stay" by default; `Prefs` stores only the user's changes to those defaults.
 5. `HomeRouterActivity` reads the state from `Prefs`, launches the target and finishes. A normal home press enters here. The daemon's HOME intents carry the position (`EXTRA_OPEN`), which the router saves first, in case the app was killed before step 2 could.
 6. If step 4 stayed in the app, the switch is owed (`OwedSwitch`). Launchers run as ordinary tasks, so leaving that app with Back reveals the old launcher with no HOME intent. The daemon follows `wm_set_resumed_activity` in the events log and fires HOME when the wrong launcher appears.
+7. The same log shows when a launcher that the user didn't pick comes to light because an app closed (`UncoveredLauncher`). Android's home layer still holds a stock launcher, and `startActivityFromRecents`, which both the recent apps screen and `showTask` use, puts that layer right behind the app. The daemon then fires HOME. A launcher the user opened themselves is left alone; the reasons in the log tell the two apart.
 
 `writeState` waits for its broadcast to finish and must stay ahead of `maybeAutoSwitch`; otherwise the router reads the previous hinge state. It uses the foreground broadcast queue, because at boot the background one is blocked for about 10 seconds.
 

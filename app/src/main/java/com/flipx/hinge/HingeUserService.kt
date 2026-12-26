@@ -42,6 +42,9 @@ class HingeUserService : IUserService.Stub {
     private val lock = Any()
     private val owedSwitch = OwedSwitch()
 
+    /** Only touched on the app watcher's thread. */
+    private val uncoveredLauncher = UncoveredLauncher()
+
     @Volatile private var functionKey = FunctionKeyConfig()
     private val functionKeyWatcher = FunctionKeyWatcher(object : FunctionKeyWatcher.Host {
         override fun isFlipxHome() = currentHomeHolder() == FLIPX_PKG
@@ -614,19 +617,25 @@ class HingeUserService : IUserService.Stub {
                 // -T 1: start from the end of the log instead of replaying it.
                 val proc = ProcessBuilder(
                     "/system/bin/logcat", "-b", "events", "-v", "raw", "-T", "1",
-                    "-s", "wm_set_resumed_activity", "screen_toggled"
+                    "-s", "wm_set_resumed_activity", "wm_create_activity", "screen_toggled"
                 ).redirectErrorStream(true).start()
                 appWatcherProcess = proc
                 // After starting the log, so an app that opens meanwhile isn't missed.
-                onFrontApp(focusedAppPackage())
+                val focused = findInDisplaysDump(FOCUSED_ACTIVITY)
+                uncoveredLauncher.startWith(focused)
+                onFrontApp(focused?.substringBefore('/'))
                 screenTimes()?.let { onScreen(it.awake) }
                 proc.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
                         if (line == "0" || line == "1") onScreen(line == "1")
-                        // [user,package/.Activity,reason]
-                        RESUMED_PKG.find(line)?.let {
-                            onFrontApp(it.groupValues[1])
-                            onAppShown(it.groupValues[1])
+                        CREATED.find(line)?.let { uncoveredLauncher.onCreated(it.groupValues[1]) }
+                        RESUMED.find(line)?.let {
+                            val (activity, reason) = it.destructured
+                            val pkg = activity.substringBefore('/')
+                            onFrontApp(pkg)
+                            onAppShown(pkg)
+                            val targets = setOf(openLauncherPkg, closeLauncherPkg)
+                            if (uncoveredLauncher.onResumed(activity, reason, targets)) onUncovered(activity)
                         }
                         if (watcherThread == null) break
                     }
@@ -659,6 +668,23 @@ class HingeUserService : IUserService.Stub {
         owedSwitch.settle()
         Log.i(TAG, "owed switch: $pkg shown, going to $target")
         goHome()
+    }
+
+    /** An app closed and [activity] was behind it. If that is a launcher the user didn't pick, go
+     *  to the one they did. */
+    private fun onUncovered(activity: String) {
+        val target = if (pause.homePosition(currentlyOpen)) openLauncherPkg else closeLauncherPkg
+        if (target.isEmpty()) return
+        val pkg = activity.substringBefore('/')
+        if (resolveActivity("android.intent.category.HOME", pkg) != activity) return
+        // Otherwise Home leads to some launcher that the user chose in Android's settings.
+        if (currentHomeHolder() != FLIPX_PKG) return
+        synchronized(lock) {
+            // The log line may be old by now.
+            if (focusedAppPackage() != pkg) return
+            Log.i(TAG, "$activity was behind the app that closed, going to $target")
+            goHome()
+        }
     }
 
     private fun handle(rawLine: String) {
@@ -856,7 +882,11 @@ class HingeUserService : IUserService.Stub {
         private val FOREGROUND = Regex("""(?:mCurrentFocus|mFocusedApp)=\S+\{[^}]*\bu\d+\s+(\S+?)/""")
         private val FOCUSED_APP = Regex("""mFocusedApp=\S+\{[^}]*\bu\d+\s+(\S+?)/""")
         private val HINGE_KEY = Regex("""\b0058(\*?)""")
-        private val RESUMED_PKG = Regex("""^\[-?\d+,([^,/]+)/""")
+        private val FOCUSED_ACTIVITY = Regex("""mFocusedApp=\S+\{[^}]*\bu\d+\s+(\S+/\S+)""")
+
+        // Lines of the events log: [user,activity,reason] and [user,token,task,activity,...
+        private val RESUMED = Regex("""^\[-?\d+,([^,/]+/[^,]+),([^],]+)""")
+        private val CREATED = Regex("""^\[-?\d+,\d+,\d+,([^,/]+/[^,]+),""")
 
         private const val EVENT_DEVICE = "/dev/input/event2"
         private const val KEY_F12 = 0x58

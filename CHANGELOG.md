@@ -16,6 +16,7 @@ Installs over 0.8 and keeps your settings.
 - Apps and games no longer get closed while the device sleeps with the hinge closed.
 - The screen no longer turns off again right after you open the hinge.
 - Holding the function key no longer replaces Flipx-rgr with another home app.
+- Leaving an app with Back no longer takes you to the device's own launcher instead of yours.
 - Opening the hinge after a long sleep no longer shows the wrong launcher. The app may ask you to exclude it from battery optimization for this.
 
 ### Good to know
