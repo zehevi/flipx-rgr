@@ -14,7 +14,7 @@
     <string name="problem_grant">Shizuku is running. Allow Flipx-rgr to use it.</string>
     <string name="problem_watcher">The hinge watcher isn\'t running, so flips do nothing.</string>
     <string name="problem_home">Flipx-rgr isn\'t your default home, so the home button won\'t follow the hinge.</string>
-    <string name="problem_battery">Android\'s battery optimization can stop Flipx-rgr while the screen is off, and then a flip may open the wrong launcher.</string>
+    <string name="problem_battery">Android\'s battery optimization can stop Flipx-rgr while the screen is off, and then a flip may open the wrong launcher or app.</string>
     <string name="btn_set_up_shizuku">Set up Shizuku</string>
     <string name="btn_open_shizuku">Open Shizuku</string>
     <string name="btn_grant">Grant permission</string>
@@ -75,10 +75,13 @@
     <string name="always_header">Always</string>
     <string name="features_header">Features</string>
 
-    <string name="launcher_label">Launcher</string>
-    <string name="launcher_open_title">Launcher when open</string>
-    <string name="launcher_closed_title">Launcher when closed</string>
+    <string name="launcher_label">Launcher or app</string>
+    <string name="launcher_open_title">Launcher or app when open</string>
+    <string name="launcher_closed_title">Launcher or app when closed</string>
     <string name="launcher_none">None (home opens Flipx-rgr)</string>
+    <string name="target_launchers">Launchers</string>
+    <string name="target_apps">Apps</string>
+    <string name="target_apps_note">The home button then opens the app you pick</string>
 
     <string name="key_short_label">Function key, short press</string>
     <string name="key_short_open_title">Short press when open</string>
@@ -88,7 +91,7 @@
     <string name="key_note">After a long press, a stock launcher may flash up briefly</string>
     <string name="key_app_title">Choose app</string>
     <string name="key_action_none">Nothing</string>
-    <string name="key_action_home">Go to your launcher</string>
+    <string name="key_action_home">Go to your launcher or app</string>
     <string name="key_action_play_pause">Play / pause</string>
     <string name="key_action_stop">Stop music</string>
     <string name="key_action_next">Next track</string>
@@ -113,8 +116,9 @@
     <string name="timeout_note">Turning this off puts back your previous timeout</string>
 
     <string name="leave_apps_label">Leave apps when flipping</string>
-    <string name="leave_apps_note">When off, a flip only switches between launchers</string>
+    <string name="leave_apps_note">When off, a flip only switches if you\'re in a launcher or app you picked</string>
     <string name="stay_apps_label">Games and apps to leave alone</string>
+    <string name="stay_apps_buttons_only">%s (shoulder buttons only)</string>
 
     <string name="rotation_label">Lock rotation to the hinge</string>
     <string name="rotation_note">Keeps apps from rotating on their own</string>

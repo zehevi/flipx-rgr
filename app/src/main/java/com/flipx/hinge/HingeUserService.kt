@@ -262,7 +262,13 @@ class HingeUserService : IUserService.Stub {
         when (action.type) {
             KeyAction.Type.NONE -> Unit
             KeyAction.Type.HOME -> goHome()
-            KeyAction.Type.APP -> launchApp(action.pkg)
+            KeyAction.Type.APP -> {
+                // The user asked for this app, so an owed switch mustn't pull them out of it.
+                if (action.pkg == openLauncherPkg || action.pkg == closeLauncherPkg) {
+                    synchronized(lock) { owedSwitch.settle() }
+                }
+                launchApp(action.pkg)
+            }
             KeyAction.Type.STOP -> {
                 mediaKey("STOP")
                 mediaKey("PAUSE") // some players ignore STOP
@@ -285,20 +291,27 @@ class HingeUserService : IUserService.Stub {
         runShell("/system/bin/input", "keyevent", "KEYCODE_MEDIA_$name")
     }
 
-    /** Opens an app the way a launcher icon does, so a running app resumes where it was. */
     private fun launchApp(pkg: String) {
         val component = resolveActivity("android.intent.category.LAUNCHER", pkg)
         if (component == null) {
             Log.w(TAG, "can't open $pkg: no launcher activity")
             return
         }
-        runShell(
+        openApp(component)
+    }
+
+    override fun openApp(componentName: String?): Boolean {
+        val target = componentName.orEmpty()
+        if (target.isEmpty()) return false
+        val ok = runShell(
             "/system/bin/am", "start",
             "-a", "android.intent.action.MAIN",
             "-c", "android.intent.category.LAUNCHER",
             "-f", "0x10200000", // NEW_TASK | RESET_TASK_IF_NEEDED
-            "-n", component
-        )
+            "-n", target
+        ) != null
+        if (ok) Log.i(TAG, "opened $target")
+        return ok
     }
 
     /** The "package/activity" that handles MAIN + [category], optionally within [pkg]. */

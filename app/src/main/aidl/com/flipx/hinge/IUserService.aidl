@@ -19,6 +19,7 @@ interface IUserService {
      */
     void setOrientationLock(boolean enabled) = 8;
 
+    /** Brings a launcher to the front without restarting it. For other apps, use openApp. */
     boolean launchComponent(String componentName) = 9;
 
     /** Whether a flip also leaves ordinary apps, plus the user's per-app exceptions. See SwitchRules. */
@@ -38,4 +39,7 @@ interface IUserService {
 
     /** Keeps Shizuku able to restart by itself. Called once, when its setup is finished. */
     boolean prepareShizuku() = 15;
+
+    /** Opens an app the way a launcher icon does, so a running app resumes where it was. */
+    boolean openApp(String componentName) = 16;
 }

@@ -47,10 +47,10 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         binding.rowStatus.value.setText(R.string.status_more)
 
         row(binding.rowOpenLauncher, R.string.launcher_label) {
-            pickLauncher(R.string.launcher_open_title) { Prefs.setOpenLauncher(this, it) }
+            pickLauncher(R.string.launcher_open_title, Prefs.openLauncher(this)) { Prefs.setOpenLauncher(this, it) }
         }
         row(binding.rowClosedLauncher, R.string.launcher_label) {
-            pickLauncher(R.string.launcher_closed_title) { Prefs.setCloseLauncher(this, it) }
+            pickLauncher(R.string.launcher_closed_title, Prefs.closeLauncher(this)) { Prefs.setCloseLauncher(this, it) }
         }
         row(binding.rowOpenKey, R.string.key_short_label) {
             pickKeyAction(R.string.key_short_open_title, PRESS_ACTIONS) { c, a -> c.copy(shortOpen = a) }
@@ -243,15 +243,37 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     // --- pickers ---
 
-    private fun pickLauncher(title: Int, save: (String) -> Unit) {
-        val installed = Launchers.listHomeApps(this)
-        val labels = listOf(getString(R.string.launcher_none)) + installed.map { it.label }
-        AlertDialog.Builder(this)
+    /** Offers every launcher and every other app, in separate groups. */
+    private fun pickLauncher(title: Int, current: String, save: (String) -> Unit) {
+        // Loading the list takes a moment; don't open it twice.
+        val rows = listOf(binding.rowOpenLauncher.root, binding.rowClosedLauncher.root)
+        rows.forEach { it.isEnabled = false }
+        Thread {
+            val choices = TargetRows.build(
+                getString(R.string.launcher_none),
+                Launchers.listHomeApps(this),
+                Launchers.listLaunchableApps(this),
+            )
+            runOnUiThread {
+                rows.forEach { it.isEnabled = true }
+                if (!isFinishing && !isDestroyed) showLauncherDialog(title, choices, current, save)
+            }
+        }.start()
+    }
+
+    private fun showLauncherDialog(title: Int, rows: List<TargetRow>, current: String, save: (String) -> Unit) {
+        val builder = AlertDialog.Builder(this)
+        builder
             .setTitle(title)
-            .setItems(labels.toTypedArray()) { _, which ->
-                save(if (which == 0) "" else installed[which - 1].pkg)
-                ShizukuBridge.pushLaunchers(this)
-                renderSettings()
+            .setSingleChoiceItems(
+                TargetAdapter(builder.context, rows), TargetRows.indexOf(rows, current)
+            ) { dialog, which ->
+                (rows[which] as? TargetRow.Choice)?.let {
+                    save(it.app.pkg)
+                    ShizukuBridge.pushLaunchers(this)
+                    renderSettings()
+                    dialog.dismiss()
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -321,11 +343,18 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
     private fun pickStayApps() {
         val row = binding.rowStayApps.root
         row.isEnabled = false // loading the list takes a moment; don't open it twice
-        val launchers = setOf(Prefs.openLauncher(this), Prefs.closeLauncher(this))
+        val targets = setOf(Prefs.openLauncher(this), Prefs.closeLauncher(this))
+        val buttonsRemapped = Prefs.shoulderButtons(this).enabled
         Thread {
             val rules = Prefs.switchRules(this)
+            // A flip always leaves the two targets. But if one is an ordinary app, such as a game,
+            // its tick still decides whether it gets the normal shoulder buttons.
             val apps = Launchers.listLaunchableApps(this)
-                .filter { it.pkg !in launchers }
+                .filter { it.pkg !in targets || (buttonsRemapped && !Launchers.isHomeApp(this, it.pkg)) }
+                .map {
+                    if (it.pkg !in targets) it
+                    else it.copy(label = getString(R.string.stay_apps_buttons_only, it.label))
+                }
                 .sortedByDescending { rules.staysIn(it.pkg) } // stable: stays alphabetical
             runOnUiThread {
                 row.isEnabled = true

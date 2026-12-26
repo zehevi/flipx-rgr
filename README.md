@@ -4,14 +4,14 @@
 
 The RG Rotate has a swivel hinge with a built-in Hall sensor. Flipx-rgr listens for that sensor's state changes and routes the system home button to a different launcher depending on whether the hinge is open or closed — turning the physical flip into a one-handed gaming-vs-everyday-use toggle. Optionally also locks the screen rotation to match each hinge state.
 
-Flipx-rgr is a fork of [flipx](https://github.com/jlgrimes/flipx) by Jared Grimes. It adds switching from inside other apps, actions for the function key and shoulder buttons, screen timeouts by hinge state, and a guided Shizuku setup.
+Flipx-rgr is a fork of [flipx](https://github.com/jlgrimes/flipx) by Jared Grimes. It adds opening any app instead of a launcher, switching from inside other apps, actions for the function key and shoulder buttons, screen timeouts by hinge state, and a guided Shizuku setup.
 
 ## Requirements
 
 - **Anbernic RG Rotate** (Android 12, Unisoc T618). Other devices won't work — Flipx-rgr is hard-coded to this device's specific hinge input event.
 - **No root needed.** Flipx-rgr runs as the `shell` user via Shizuku.
 - **[Shizuku](https://shizuku.rikka.app)** installed and started. Flipx-rgr will not function without it.
-- Two launchers you actually want to switch between. Flipx-rgr works with any app that declares `category.HOME` in its manifest (the stock Anbernic launcher, Pixel/AOSP launcher, Niagara, Lawnchair, hype, ES-DE in launcher mode, etc.). It won't list non-launcher apps.
+- Two launchers you actually want to switch between (the stock Anbernic launcher, Pixel/AOSP launcher, Niagara, Lawnchair, hype, ES-DE, etc.), or any other app you'd rather land on, such as a music player.
 
 ## Install — from scratch
 
@@ -43,10 +43,10 @@ Open Flipx-rgr. The top line shows whether it's running. While something is miss
 
 1. **Grant Shizuku permission** — Flipx-rgr will prompt; allow it.
 2. **Start the watcher** — this happens by itself; if not, tap *Start watcher*.
-3. **Pick your launchers:**
-   - **When open → Launcher:** your gaming launcher (e.g. ES-DE).
-   - **When closed → Launcher:** your everyday launcher (e.g. the stock Anbernic launcher).
-   - The picker shows every installed app that declares `category.HOME`. If an app you want isn't there, it doesn't qualify as a launcher and can't be routed to.
+3. **Pick your launchers, or any other app:**
+   - **When open → Launcher or app:** your gaming launcher (e.g. ES-DE).
+   - **When closed → Launcher or app:** your everyday launcher (e.g. the stock Anbernic launcher), or an app such as a music player.
+   - The picker lists launchers first, then every other app with an icon. If you pick an app, the home button opens it while the hinge is in that position, so you won't have a normal home screen there. A running app resumes where you left it.
 4. **Make Flipx-rgr the default home** — tap **"Make Flipx-rgr the home"**. Silent (no system chooser dialog) because it goes through Shizuku.
 5. **Turn off battery optimization for Flipx-rgr** — tap **"Turn off for Flipx-rgr"**, then **Allow**. Otherwise the device's power saver can stop Flipx-rgr while the screen is off.
 
@@ -65,16 +65,16 @@ The open rotation matches the device's physical pivoted orientation when the hin
 
 ### 5. (Optional) Switch from inside other apps
 
-By default a flip only switches when you're already on one of your launchers. Turn on **Leave apps when flipping** and a flip will also leave whatever app you're in.
+By default a flip only switches when you're already on one of the launchers or apps you picked. Turn on **Leave apps when flipping** and a flip will also leave whatever app you're in.
 
-Tap **Games and apps to leave alone** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected.
+Tap **Games and apps to leave alone** to pick the exceptions. Common emulators are recognized and ticked for you, including ones you install later; untick any you don't want protected. An app you picked for a hinge position is never protected: a flip always leaves it, even if it's an emulator.
 
 ### 6. (Optional) Use the function key
 
 Turn on **Use the function key** under **Features**, then choose what it does:
 
-- **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, or go to your launcher. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
-- **Long press**: open an app, or go to your launcher.
+- **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, or go to your launcher or app. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
+- **Long press**: open an app, or go to your launcher or app.
 
 Without this setting, a long press makes Android replace Flipx-rgr as your default home with a stock launcher. With it on, Flipx-rgr takes the role straight back; you may see that launcher for a moment.
 
@@ -83,7 +83,7 @@ Without this setting, a long press makes Android replace Flipx-rgr as your defau
 Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for each button under **When closed**: the same choices as a short press of the function key. It starts with L1 as previous track and R1 as next track. **Normal button** leaves a button as it is.
 
 - With the hinge open, all four are always normal buttons.
-- They also stay normal in anything on the **Games and apps to leave alone** list. Common emulators are already on it; add Android games you play with the hinge closed.
+- They also stay normal in anything on the **Games and apps to leave alone** list. Common emulators are already on it; add Android games you play with the hinge closed. If you picked a game to open when closed, tick it there too; that only keeps its buttons normal.
 - They only work while the screen is on, because the device switches its gamepad off with the screen.
 - Apps don't see the press of a remapped button. To hide it from them, Flipx-rgr turns on its own accessibility service, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on. Turning the option off turns the service off too.
 
@@ -116,10 +116,10 @@ When you press home (or the auto-switch fires after a flip):
 HomeRouterActivity (Flipx-rgr is the HOME role holder)
          │  reads hinge state from SharedPreferences
          ▼  am start -n <target>/.MainActivity via Shizuku (shell uid)
-[gaming launcher OR everyday launcher]
+[launcher or app for this hinge position]
 ```
 
-The auto-switch on flip is the same path — when the UserService catches a transition, it also checks the current foreground app (via `dumpsys window`) and, if you're already sitting on either configured launcher (or in an app you've allowed flips to leave), fires a HOME intent so the new launcher takes over without you needing to press home manually.
+The auto-switch on flip is the same path — when the UserService catches a transition, it also checks the current foreground app (via `dumpsys window`) and, if you're already sitting on either configured launcher or app (or in an app you've allowed flips to leave), fires a HOME intent so the new launcher takes over without you needing to press home manually.
 
 Both launchers stay warm in their task stacks across flips — the second time you flip back to one, it resumes instantly instead of cold-starting.
 
@@ -142,16 +142,21 @@ state := open via receiver
 foreground=<pkg> onLauncher=true ...
 launched via Shizuku: <component>
 ```
+`onLauncher=true` also covers an ordinary app you picked for a hinge position.
+
 If `state := ... via receiver` is missing, make sure you installed the latest APK and that the Shizuku daemon was restarted to pick up the new code (in Flipx-rgr, tap **Status**, then stop and start the watcher).
 
 **Opening the hinge after a while sometimes shows the wrong launcher.**
 The device's power saver may be stopping Flipx-rgr. Tap **Status** and check that it says "Excluded from battery optimization: yes". If it doesn't, use the button at the top of that screen.
 
-**I want to use a launcher that doesn't show up in the picker.**
-Flipx-rgr's picker only lists apps that declare `category.HOME`. Apps like ES-DE only declare it when their internal "launcher mode" is enabled — turn that on in ES-DE settings first, then reopen the picker.
+**My launcher is under "Apps" in the picker, not under "Launchers".**
+Pick it there; it works the same. Apps like ES-DE only count as a launcher for Android while their own "launcher mode" is on, and you should [leave that off](#9-important-turn-off-other-launcher-mode-toggles).
+
+**The app I want isn't in the picker.**
+The picker lists launchers and apps with an icon. An app that has neither can't be opened by Flipx-rgr.
 
 **Flipx-rgr grabbed my home role and now I can't get back to my old launcher.**
-Open Flipx-rgr, change the close-launcher pick to whatever you want, then close the hinge. Or uninstall Flipx-rgr — Android falls back to the next HOME-declaring app automatically.
+Open Flipx-rgr, change **When closed → Launcher or app** to whatever you want, then close the hinge. Or uninstall Flipx-rgr — Android falls back to the next HOME-declaring app automatically.
 
 **ES-DE reloads every time I flip back to it.**
 That shouldn't happen in v0.7+ — both launchers stay warm and resume instantly. If you're seeing reloads, you might be on an older release; pull the latest from the [Releases](https://github.com/zehevi/flipx-rgr/releases) page.

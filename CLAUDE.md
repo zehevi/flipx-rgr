@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-flipx is a single-module Android app (Kotlin, package `com.flipx.hinge`) for the Anbernic RG Rotate (Android 12, Unisoc T618, non-rooted). It holds the HOME role and routes the home button to one of two launchers depending on whether the hinge is open or closed. Privileged work runs as the `shell` uid through [Shizuku](https://shizuku.rikka.app).
+flipx is a single-module Android app (Kotlin, package `com.flipx.hinge`) for the Anbernic RG Rotate (Android 12, Unisoc T618, non-rooted). It holds the HOME role and routes the home button to one of two targets, usually launchers but any app will do, depending on whether the hinge is open or closed. Privileged work runs as the `shell` uid through [Shizuku](https://shizuku.rikka.app).
 
 ## Commands
 
@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`, `TargetRows`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -34,7 +34,7 @@ Flow on a hinge flip:
 1. The daemon parses raw hex `getevent` output from `/dev/input/event2`. `KEY_F12` down = closed, `KEY_F12` up = open, `KEY_F9` down = open from sleep. `HingeKeys` drops the events that sleeping produces (see Device findings).
 2. `writeState` sends an explicit `am broadcast` to `HingeReceiver`, which saves the state in `Prefs`. It is a receiver, not a service, because Android 12 blocks shell from starting services in background apps.
 3. The daemon applies the rotation lock if enabled, then sends an implicit `flipx.HINGE_OPEN` / `flipx.HINGE_CLOSE` broadcast for external automation apps such as MacroDroid.
-4. `maybeAutoSwitch` fires a HOME intent if `SwitchRules` allows it: always from flipx or a configured launcher, and from other apps only when the user has enabled that and the app isn't marked "stay". Known emulators are "stay" by default; `Prefs` stores only the user's changes to those defaults.
+4. `maybeAutoSwitch` fires a HOME intent if `SwitchRules` allows it: always from flipx or a configured target (even an emulator), and from other apps only when the user has enabled that and the app isn't marked "stay". Known emulators are "stay" by default; `Prefs` stores only the user's changes to those defaults.
 5. `HomeRouterActivity` reads the state from `Prefs`, launches the target and finishes. A normal home press enters here. The daemon's HOME intents carry the position (`EXTRA_OPEN`), which the router saves first, in case the app was killed before step 2 could.
 6. If step 4 stayed in the app, the switch is owed (`OwedSwitch`). Launchers run as ordinary tasks, so leaving that app with Back reveals the old launcher with no HOME intent. The daemon follows `wm_set_resumed_activity` in the events log and fires HOME when the wrong launcher appears.
 
@@ -71,6 +71,7 @@ Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3`
 - **The OEM power saver force-stops flipx** 80 seconds or more after the screen goes off ("lock screen and clean up apps" in the events log), unless it's excluded from battery optimization. Shizuku restarts the app each time, so the kills repeat and can swallow the `writeState` broadcast of a flip. `SetupStep.ALLOW_BATTERY` asks for the exclusion. The code is `BackgroundCleanHelper` in `/system/framework/unisoc-services.jar`.
 - The OEM switches the whole gamepad off while the screen is off (`singleadc-joypad/enable`, not writable by shell), so neither the function key nor the shoulder buttons can work then.
 - **Launch targets through their LAUNCHER intent, not HOME.** ES-DE's HOME activity reloads on every launch, while its LAUNCHER activity stays warm. HOME is only the fallback for launchers with no LAUNCHER entry.
+- **Launchers and ordinary apps are launched differently.** `launchComponent` reorders the launcher's main activity to the front, which keeps ES-DE warm. In an ordinary app that would cover the screen the user left, so `openApp` sends what a launcher icon sends. `Launchers.isHomeApp` decides, and also counts turned-off HOME activities, because ES-DE turns its own off outside launcher mode. The picker's groups come from `listHomeApps`, which doesn't, so ES-DE can be listed under Apps and still be launched as a launcher.
 - **ES-DE's 648×720 letterbox cannot be fixed without root.** `wm set-ignore-orientation-request`, `policy_control immersive.full`, `am compat` overrides and alternative intent routing were all tried and have no effect on this build.
 - Shell commands that are broken or missing on this Android 12 build: `cmd media_session dispatch` (use `input keyevent KEYCODE_MEDIA_*`) and `cmd role get-role-holders` (use `cmd package resolve-activity` for HOME).
 - The daemon isn't a normal app process, so some Android services aren't set up in it. `MediaSessionManager` crashes there until `MediaJump.initMediaServices` has run. Create such services lazily: an exception in the `HingeUserService` constructor means no daemon at all.
