@@ -18,7 +18,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s FlipxHinge        # every component logs under this one tag
 ```
 
-Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
+Unit tests cover only the plain-Kotlin logic (`HingeKeys`, `SwitchRules`, `OwedSwitch`, `HomeClaim`, `KeyAction`, `ScreenTimeouts`, `OemRotation`, `ShoulderButtons`, `JumpPositions`, `ShizukuSetupState`). Everything else about hinge behavior can only be verified on the physical device, by flipping the hinge and watching logcat. The README's Troubleshooting section shows the expected log sequence.
 
 Release builds are deliberately signed with the debug keystore so they upgrade dev installs in place. That key is per machine: installing over an APK built elsewhere (including upstream releases) needs an uninstall first, which clears flipx's settings.
 
@@ -42,7 +42,7 @@ Flow on a hinge flip:
 
 After a boot the first launcher is chosen before the daemon runs, from the state saved in `Prefs`. When the daemon starts it reads the real position and treats the switch as owed, which corrects a wrong launcher.
 
-Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): the OEM key handler can't be blocked. A short press is free to use, but holding it ~400 ms makes the OEM give the HOME role to a stock launcher and open it. For a long press the daemon waits for that, takes the role back with `cmd role add-role-holder`, then runs the user's action.
+Function key (`FunctionKeyWatcher`, KEY_F10 on `/dev/input/event3`): held for 500 ms, it makes the OEM give the HOME role to a stock launcher and open it. That happens in `PhoneWindowManager.interceptKeyBeforeDispatching`, on Android's repeated "still pressed" events, which is after accessibility services have filtered the key. So as the key goes down, the daemon has `ButtonBlocker` turn its filter on (`holdFunctionKey`), which ends the repeats, and off again on release. If that isn't possible (no accessibility service), the daemon waits for the OEM to take the role and takes it back with `cmd role add-role-holder`. Either way it checks the role for a few seconds after a long press, because Android can apply the OEM's change late, on top of flipx's. `HomeClaim` remembers a role that is still lost, so that the next press or flip takes it back.
 
 Shoulder buttons (`ShoulderButtons`): `JoypadReader` streams `/dev/input/event3` to both this and the function key. The daemon keeps `activeButtons`, the buttons remapped at this moment (hinge closed, and the app in front isn't one that `SwitchRules.staysIn`), and runs an action only for those. It sends the same set to `ButtonBlocker`, an accessibility service in the app process that hides those presses from the app in front. The daemon turns that service on and off by editing `enabled_accessibility_services`. Without the service the actions still run, but the app gets the press too.
 

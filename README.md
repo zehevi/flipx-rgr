@@ -76,7 +76,9 @@ Turn on **Use the function key** under **Features**, then choose what it does:
 - **Short press**, separately for hinge open and closed: open an app, play/pause, stop music, next or previous track, forward or back 10 seconds, or go to your launcher. The 10-second jumps work in apps whose media notification has a progress bar you can drag.
 - **Long press**: open an app, or go to your launcher.
 
-Without this setting, a long press makes Android replace Flipx-rgr as your default home with a stock launcher. With it on, Flipx-rgr takes the role straight back; you may see that launcher for a moment.
+Without this setting, a long press makes Android replace Flipx-rgr as your default home with a stock launcher. With it on, Flipx-rgr hides the key from Android while you hold it. It uses its own accessibility service for that, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on.
+
+If you hold another button in a game while you press the function key, the game may see that button released.
 
 ### 7. (Optional) Remap L1, L2, R1 and R2 while closed
 
@@ -85,7 +87,7 @@ Turn on **Remap L1, L2, R1 and R2** under **Features**, then pick an action for 
 - With the hinge open, all four are always normal buttons.
 - They also stay normal in anything on the **Games and apps to leave alone** list. Common emulators are already on it; add Android games you play with the hinge closed.
 - They only work while the screen is on, because the device switches its gamepad off with the screen.
-- Apps don't see the press of a remapped button. To hide it from them, Flipx-rgr turns on its own accessibility service, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on. Turning the option off turns the service off too.
+- Apps don't see the press of a remapped button. To hide it from them, Flipx-rgr turns on its own accessibility service, listed in Android's accessibility settings; it can't see what is on your screen. A few apps, mostly banking ones, refuse to run while any such service is on. The service is off if you use neither this option nor the function key.
 
 ### 8. (Optional) Set the screen timeout by hinge state
 

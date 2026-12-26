@@ -7,20 +7,27 @@ import java.util.concurrent.TimeUnit
 /**
  * Watches the RG Rotate's function key (KEY_F10 on the gamepad device) for the daemon.
  *
- * The OEM key handler can't be blocked. A short press only sends a broadcast, but a press
- * held for ~400 ms gives the HOME role to a stock launcher and opens it. So a long press
- * waits for that to happen, takes the role back for flipx, then runs the user's action.
+ * A press held for 500 ms makes the OEM key handler give the HOME role to a stock launcher and
+ * open it. [Host.blockKey] hides the key from that handler in time. When it can't, a long press
+ * waits for the role to go, takes it back for flipx, then runs the user's action.
+ *
+ * Either way the role is checked for a few seconds afterwards: Android can apply the OEM's
+ * change late, on top of flipx's.
  */
 class FunctionKeyWatcher(private val host: Host) {
 
     interface Host {
         fun isFlipxHome(): Boolean
         fun reclaimHome()
+        /** Called with true as the key goes down and false as it comes up. Must be quick.
+         *  Returns whether the key is hidden from the OEM handler. */
+        fun blockKey(down: Boolean): Boolean
         fun onShortPress()
         fun onLongPress()
     }
 
     @Volatile var enabled = false
+    private val claim = HomeClaim()
 
     // Everything below is only touched on this single thread, in key order.
     private val keys = Executors.newSingleThreadScheduledExecutor { r ->
@@ -28,7 +35,8 @@ class FunctionKeyWatcher(private val host: Host) {
     }
     private var pressId = 0
     private var isDown = false
-    private var wasHome = false
+    private var shouldBeHome = false
+    private var blocked = false
     private var longDone = false
 
     /** Takes every line from [JoypadReader]. */
@@ -36,18 +44,33 @@ class FunctionKeyWatcher(private val host: Host) {
         if (!enabled || !line.startsWith(F10_PREFIX)) return
         val at = System.nanoTime()
         when (line.substring(F10_PREFIX.length).trim().toLongOrNull(16)) {
-            1L -> keys.execute { guarded { onDown(at) } }
-            0L -> keys.execute { guarded { onUp(at) } }
+            1L -> {
+                // Right here, not on the other thread: the OEM's 500 ms are already running.
+                val hidden = host.blockKey(true)
+                keys.execute { guarded { onDown(at, hidden) } }
+            }
+            0L -> {
+                host.blockKey(false)
+                keys.execute { guarded { onUp(at) } }
+            }
         }
+    }
+
+    /** Takes the HOME role back if an earlier long press cost flipx the role for good. */
+    fun recoverHome() {
+        if (!claim.lost || !claim.isStolen(host.isFlipxHome())) return
+        Log.w(TAG, "function key: home role still lost")
+        host.reclaimHome()
     }
 
     private var downAt = 0L
 
-    private fun onDown(at: Long) {
+    private fun onDown(at: Long, hidden: Boolean) {
         downAt = at
+        blocked = hidden
         isDown = true
         longDone = false
-        wasHome = host.isFlipxHome()
+        shouldBeHome = claim.shouldBeHome(host.isFlipxHome())
         val id = ++pressId
         keys.schedule({ guarded { if (isDown && id == pressId) longPress() } },
             LONG_PRESS_MS, TimeUnit.MILLISECONDS)
@@ -61,7 +84,7 @@ class FunctionKeyWatcher(private val host: Host) {
             longDone -> Unit
             heldMs >= LONG_PRESS_MS -> longPress()
             // Near the OEM's threshold, go by what the OEM actually did.
-            heldMs >= OEM_MAYBE_MS && awaitHomeLost() -> longPress()
+            !blocked && heldMs >= OEM_MAYBE_MS && awaitHomeLost() -> longPress()
             else -> {
                 Log.i(TAG, "function key: short press (${heldMs}ms)")
                 host.onShortPress()
@@ -71,15 +94,31 @@ class FunctionKeyWatcher(private val host: Host) {
 
     private fun longPress() {
         longDone = true
-        val lost = awaitHomeLost()
-        Log.i(TAG, "function key: long press, home role lost=$lost")
+        val lost = !blocked && awaitHomeLost()
+        Log.i(TAG, "function key: long press, blocked=$blocked home role lost=$lost")
         if (lost) host.reclaimHome()
         host.onLongPress()
+        if (shouldBeHome) checkHome(0)
+    }
+
+    private fun checkHome(check: Int) {
+        val delay = HOME_CHECKS_MS.getOrNull(check) ?: return
+        keys.schedule({
+            guarded {
+                if (claim.isStolen(host.isFlipxHome())) {
+                    Log.w(TAG, "function key: home role lost after check $check")
+                    host.reclaimHome()
+                    // The first try went to the stock launcher, or is behind it.
+                    host.onLongPress()
+                }
+                checkHome(check + 1)
+            }
+        }, delay, TimeUnit.MILLISECONDS)
     }
 
     /** True once the OEM has taken the HOME role from flipx; false if it doesn't in time. */
     private fun awaitHomeLost(): Boolean {
-        if (!wasHome) return false
+        if (!shouldBeHome) return false
         repeat(5) {
             if (!host.isFlipxHome()) return true
             Thread.sleep(60)
@@ -101,5 +140,6 @@ class FunctionKeyWatcher(private val host: Host) {
         const val F10_PREFIX = "0001 0044 "          // EV_KEY KEY_F10
         const val OEM_MAYBE_MS = 300L
         const val LONG_PRESS_MS = 600L
+        val HOME_CHECKS_MS = listOf(300L, 500L, 1000L, 2000L) // each after the one before
     }
 }

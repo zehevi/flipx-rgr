@@ -44,6 +44,9 @@ class HingeUserService : IUserService.Stub {
         override fun reclaimHome() {
             Log.i(TAG, "reclaimed home role: ${setHomeHolder(FLIPX_PKG)}")
         }
+        override fun blockKey(down: Boolean): Boolean = synchronized(buttonsLock) {
+            toBlocker { it.holdFunctionKey(down) }
+        }
         override fun onShortPress() = runKeyAction(functionKey.short(currentlyOpen))
         override fun onLongPress() = runKeyAction(functionKey.long)
     })
@@ -161,6 +164,7 @@ class HingeUserService : IUserService.Stub {
     }
 
     override fun setFunctionKey(enabled: Boolean, shortOpen: String?, shortClosed: String?, longPress: String?) {
+        val wasEnabled = functionKey.enabled
         functionKey = FunctionKeyConfig(
             enabled,
             KeyAction.parse(shortOpen, KeyAction.NONE),
@@ -170,6 +174,8 @@ class HingeUserService : IUserService.Stub {
         Log.i(TAG, "function key := $functionKey")
         functionKeyWatcher.enabled = enabled
         joypad.setRunning(functionKey.enabled || shoulderButtons.enabled)
+        // Not on every reconnect: the shoulder buttons may need the blocker, and come later.
+        if (enabled != wasEnabled) updateBlockerEnabled()
     }
 
     override fun setShoulderButtons(enabled: Boolean, l1: String?, l2: String?, r1: String?, r2: String?) {
@@ -183,7 +189,11 @@ class HingeUserService : IUserService.Stub {
         Log.i(TAG, "shoulder buttons := $shoulderButtons")
         joypad.setRunning(functionKey.enabled || shoulderButtons.enabled)
         updateActiveButtons()
-        shoulderActions.execute { setBlockerEnabled(shoulderButtons.remapped.isNotEmpty()) }
+        updateBlockerEnabled()
+    }
+
+    private fun updateBlockerEnabled() = shoulderActions.execute {
+        setBlockerEnabled(functionKey.enabled || shoulderButtons.remapped.isNotEmpty())
     }
 
     override fun setButtonBlocker(newBlocker: IButtonBlocker?) = synchronized(buttonsLock) {
@@ -214,12 +224,16 @@ class HingeUserService : IUserService.Stub {
     }
 
     private fun sendActiveButtons() {
-        try {
-            blocker?.block(ShoulderButton.mask(activeButtons))
-        } catch (e: RemoteException) {
-            // The app process died. Its accessibility service reconnects when Android restarts it.
-            blocker = null
-        }
+        toBlocker { it.block(ShoulderButton.mask(activeButtons)) }
+    }
+
+    /** Returns whether there is a blocker to receive it. Call with [buttonsLock]. */
+    private fun toBlocker(send: (IButtonBlocker) -> Unit): Boolean = try {
+        blocker?.let(send) != null
+    } catch (e: RemoteException) {
+        // The app process died. Its accessibility service reconnects when Android restarts it.
+        blocker = null
+        false
     }
 
     /** Runs on the reader thread, which also carries the function key, so it hands off slow work. */
@@ -596,6 +610,7 @@ class HingeUserService : IUserService.Stub {
     /** Carries the hinge position, because the app may have been killed before it could save the
      *  one from [writeState]. */
     private fun goHome() {
+        functionKeyWatcher.recoverHome()
         try {
             ProcessBuilder(
                 "/system/bin/am", "start",

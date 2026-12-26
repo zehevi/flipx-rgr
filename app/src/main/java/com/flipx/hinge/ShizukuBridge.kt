@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 33
+    private const val SERVICE_VERSION = 34
 
     @Volatile var service: IUserService? = null
         private set
@@ -69,7 +69,9 @@ object ShizukuBridge {
             service = null
             Log.i(TAG, "UserService disconnected")
             // Nobody is left to run the actions, so give the buttons back to the apps.
-            runCatching { ButtonBlocker.current?.binder?.block(0) }
+            runCatching {
+                ButtonBlocker.current?.binder?.let { it.block(0); it.holdFunctionKey(false) }
+            }
             listener?.onDisconnected()
         }
     }
