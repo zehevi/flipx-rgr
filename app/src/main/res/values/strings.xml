@@ -130,6 +130,9 @@
     <string name="brightness_label">Remember brightness for open and closed</string>
     <string name="brightness_note">Adjust it as usual. A flip brings back the level you last used in that position</string>
 
+    <string name="sleep_fixes_label">Fix sleep problems</string>
+    <string name="sleep_fixes_note">Keeps apps from being closed while the device sleeps closed, and the screen from turning off right after you open it</string>
+
     <string name="leave_apps_label">Leave apps when flipping</string>
     <string name="leave_apps_note">When off, a flip only switches if you\'re in a launcher or app you picked</string>
     <string name="stay_apps_label">Games and apps to leave alone</string>

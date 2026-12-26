@@ -10,22 +10,31 @@ class OemHingeTest {
     private val hinge = OemHinge.parse("1")!!
 
     @Test fun mutedOnlyWhileClosedWithTheScreenOff() {
-        assertNull(hinge.wanted(hingeOpen = true, screenOn = true))
-        assertNull(hinge.wanted(hingeOpen = true, screenOn = false))
-        assertNull(hinge.wanted(hingeOpen = false, screenOn = true))
-        assertEquals("2", hinge.wanted(hingeOpen = false, screenOn = false))
+        assertNull(hinge.wanted(enabled = true, hingeOpen = true, screenOn = true))
+        assertNull(hinge.wanted(enabled = true, hingeOpen = true, screenOn = false))
+        assertNull(hinge.wanted(enabled = true, hingeOpen = false, screenOn = true))
+        assertEquals("2", hinge.wanted(enabled = true, hingeOpen = false, screenOn = false))
     }
 
     @Test fun backOnWhenTheScreenOrTheHingeWakesIt() {
         hinge.written("2", 0)
-        assertNull(hinge.wanted(hingeOpen = false, screenOn = false))
-        assertEquals("1", hinge.wanted(hingeOpen = false, screenOn = true))
-        assertEquals("1", hinge.wanted(hingeOpen = true, screenOn = false))
+        assertNull(hinge.wanted(enabled = true, hingeOpen = false, screenOn = false))
+        assertEquals("1", hinge.wanted(enabled = true, hingeOpen = false, screenOn = true))
+        assertEquals("1", hinge.wanted(enabled = true, hingeOpen = true, screenOn = false))
+    }
+
+    @Test fun turnedOffItNeverMutes() {
+        assertNull(hinge.wanted(enabled = false, hingeOpen = false, screenOn = false))
+    }
+
+    @Test fun turningItOffUndoesTheMuting() {
+        hinge.written("2", 0)
+        assertEquals("1", hinge.wanted(enabled = false, hingeOpen = false, screenOn = false))
     }
 
     @Test fun failedWriteIsTriedAgain() {
-        assertEquals("2", hinge.wanted(hingeOpen = false, screenOn = false))
-        assertEquals("2", hinge.wanted(hingeOpen = false, screenOn = false))
+        assertEquals("2", hinge.wanted(enabled = true, hingeOpen = false, screenOn = false))
+        assertEquals("2", hinge.wanted(enabled = true, hingeOpen = false, screenOn = false))
     }
 
     @Test fun openingWhileMutedWasMissed() {
@@ -50,7 +59,7 @@ class OemHingeTest {
 
     @Test fun valueLeftByAnEarlierDaemonIsUndone() {
         val left = OemHinge.parse("2\n")!!
-        assertEquals("1", left.wanted(hingeOpen = true, screenOn = true))
+        assertEquals("1", left.wanted(enabled = true, hingeOpen = true, screenOn = true))
         left.written("1", 5000)
         assertFalse(left.missedOpening(5000))
         left.written("2", 6000)

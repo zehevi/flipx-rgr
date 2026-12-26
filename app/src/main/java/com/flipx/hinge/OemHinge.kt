@@ -18,9 +18,10 @@ class OemHinge private constructor(muted: Boolean) {
     /** Muted by an earlier daemon, so any opening since then is long over. */
     private var leftover = muted
 
-    /** The value to write to [KEY], or null if it's right already. Call [written] once it is. */
-    fun wanted(hingeOpen: Boolean, screenOn: Boolean): String? {
-        val mute = !hingeOpen && !screenOn
+    /** The value to write to [KEY], or null if it's right already. Call [written] once it is.
+     *  With [enabled] off, this only undoes an earlier muting. */
+    fun wanted(enabled: Boolean, hingeOpen: Boolean, screenOn: Boolean): String? {
+        val mute = enabled && !hingeOpen && !screenOn
         return if (mute == muted) null else if (mute) MUTED else ON
     }
 

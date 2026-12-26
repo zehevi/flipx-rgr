@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 45
+    private const val SERVICE_VERSION = 46
 
     @Volatile var service: IUserService? = null
         private set
@@ -57,6 +57,7 @@ object ShizukuBridge {
                     pushButtonBlocker()
                     pushScreenTimeouts(ctx)
                     pushBrightness(ctx)
+                    pushSleepFixes(ctx)
                     finishShizukuSetup(ctx)
                     // Reapply the orientation-lock preference — wm flag resets across reboots
                     runCatching {
@@ -207,6 +208,12 @@ object ShizukuBridge {
         runCatching {
             svc.rememberBrightness(Prefs.rememberBrightness(ctx), Prefs.brightnessMemory(ctx).encode())
         }.onFailure { Log.w(TAG, "rememberBrightness err: ${it.message}") }
+    }
+
+    fun pushSleepFixes(ctx: Context) {
+        val svc = service ?: return
+        runCatching { svc.setSleepFixes(Prefs.sleepFixes(ctx)) }
+            .onFailure { Log.w(TAG, "setSleepFixes err: ${it.message}") }
     }
 
     private fun bind() {

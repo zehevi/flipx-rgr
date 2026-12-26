@@ -80,6 +80,7 @@ class HingeUserService : IUserService.Stub {
     /** Null until the screen's state is known, and where the OEM's handling is off. Only touched
      *  on [worker]. */
     private var oemHinge: OemHinge? = null
+    @Volatile private var sleepFixes = false // until the app says so
     @Volatile private var screenOn = true
 
     private val joypad = JoypadReader { line ->
@@ -525,6 +526,12 @@ class HingeUserService : IUserService.Stub {
         Log.i(TAG, "OEM rotation override: $current -> $value")
     }
 
+    override fun setSleepFixes(enabled: Boolean) {
+        sleepFixes = enabled
+        Log.i(TAG, "sleep fixes := $enabled")
+        worker.execute { followOemHinge() }
+    }
+
     private fun onScreen(on: Boolean) {
         screenOn = on
         worker.execute {
@@ -539,7 +546,7 @@ class HingeUserService : IUserService.Stub {
     private fun followOemHinge() {
         val oem = oemHinge ?: return
         val open = currentlyOpen
-        oem.wanted(open, screenOn)?.let { writeOemHinge(it) }
+        oem.wanted(sleepFixes, open, screenOn)?.let { writeOemHinge(it) }
         if (open && !oem.muted && oem.missedOpening(SystemClock.elapsedRealtime())) {
             // The OEM's own key for "look at the hinge again". It reads the sensor and does what
             // the user chose for opening in the device's settings, such as unlocking.
@@ -661,7 +668,7 @@ class HingeUserService : IUserService.Stub {
             return
         }
         // Before anything that waits for the app, so the screen isn't dark for long.
-        if (key.code == KEY_F9 && key.value == 1) worker.execute { wakeScreen() }
+        if (sleepFixes && key.code == KEY_F9 && key.value == 1) worker.execute { wakeScreen() }
         val source = "code=0x${key.code.toString(16)} v=${key.value}"
         synchronized(lock) {
             val changed = when {

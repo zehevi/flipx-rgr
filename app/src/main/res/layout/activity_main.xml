@@ -138,5 +138,9 @@
         <include
             android:id="@+id/swBrightness"
             layout="@layout/row_switch" />
+
+        <include
+            android:id="@+id/swSleepFixes"
+            layout="@layout/row_switch" />
     </LinearLayout>
 </ScrollView>

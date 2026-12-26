@@ -109,7 +109,16 @@ Turn on **Pause switching** at the top of Flipx-rgr to flip the hinge without ch
 
 There is a quick settings tile for this too. To add it, swipe down twice from the top of the screen, tap the pencil, and drag **Flipx-rgr** up to the other tiles. Tap the tile to pause or resume; hold it to open Flipx-rgr.
 
-### 11. (Important) Turn off other "launcher mode" toggles
+### 11. Sleep fixes
+
+The RG Rotate has two problems of its own when it sleeps with the hinge closed. **Fix sleep problems** under **Features** works around both. It's on from the start; turn it off if you'd rather have the device behave exactly as it came.
+
+- **Apps get closed.** While asleep, the device can send the app you left open a false key press. Android then takes that app for frozen and closes it. Flipx-rgr turns off the device's own hinge handling while the hinge is closed and the screen is off, and back on when either changes.
+- **The screen turns off right after you open the hinge.** Flipx-rgr turns it back on.
+
+What you picked for sliding in the device's own settings, such as locking and unlocking, keeps working.
+
+### 12. (Important) Turn off other "launcher mode" toggles
 
 If ES-DE has its **launcher mode** Quick Settings tile enabled, **turn it off**. Flipx-rgr needs to be the only app holding the HOME role; otherwise ES-DE will re-grab it and you'll lose the routing.
 
@@ -168,7 +177,7 @@ If `state := ... via receiver` is missing, make sure you installed the latest AP
 The device's power saver may be stopping Flipx-rgr. Tap **Status** and check that it says "Excluded from battery optimization: yes". If it doesn't, use the button at the top of that screen.
 
 **My launcher is under "Apps" in the picker, not under "Launchers".**
-Pick it there; it works the same. Apps like ES-DE only count as a launcher for Android while their own "launcher mode" is on, and you should [leave that off](#11-important-turn-off-other-launcher-mode-toggles).
+Pick it there; it works the same. Apps like ES-DE only count as a launcher for Android while their own "launcher mode" is on, and you should [leave that off](#12-important-turn-off-other-launcher-mode-toggles).
 
 **The app I want isn't in the picker.**
 The picker lists launchers and apps with an icon. An app that has neither can't be opened by Flipx-rgr.

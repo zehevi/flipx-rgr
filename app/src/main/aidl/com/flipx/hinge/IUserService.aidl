@@ -54,4 +54,8 @@ interface IUserService {
     /** What other buttons do while the function key is held, encoded by HotkeyConfig. Only has an
      *  effect while its long press is set to HOTKEY. */
     void setHotkeys(in List<String> actions) = 19;
+
+    /** Works around the device's own bugs while it sleeps closed, and when it's opened from sleep.
+     *  See OemHinge and HingeUserService.wakeScreen. */
+    void setSleepFixes(boolean enabled) = 20;
 }

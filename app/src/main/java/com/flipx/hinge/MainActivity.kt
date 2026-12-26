@@ -155,6 +155,13 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             Prefs.setRememberBrightness(this, on)
             ShizukuBridge.pushBrightness(this)
         }
+        switch(
+            binding.swSleepFixes, R.string.sleep_fixes_label, R.string.sleep_fixes_note,
+            Prefs.sleepFixes(this)
+        ) { on ->
+            Prefs.setSleepFixes(this, on)
+            ShizukuBridge.pushSleepFixes(this)
+        }
     }
 
     private fun row(row: RowValueBinding, label: Int, onClick: () -> Unit) {
