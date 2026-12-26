@@ -10,6 +10,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
 class HingeUserService : IUserService.Stub {
@@ -76,6 +77,11 @@ class HingeUserService : IUserService.Stub {
     /** Null when the feature is off. Only touched on [worker]. */
     private var brightness: BrightnessMemory? = null
 
+    /** Null until the screen's state is known, and where the OEM's handling is off. Only touched
+     *  on [worker]. */
+    private var oemHinge: OemHinge? = null
+    @Volatile private var screenOn = true
+
     private val joypad = JoypadReader { line ->
         functionKeyWatcher.onLine(line)
         shoulderPresses.onLine(line)?.let { onShoulderPress(it) }
@@ -83,6 +89,8 @@ class HingeUserService : IUserService.Stub {
 
     override fun destroy() {
         stopWatch()
+        // The next daemon would undo it too, but there may not be one.
+        runCatching { worker.submit { writeOemHinge(OemHinge.ON) }.get(2, TimeUnit.SECONDS) }
         // Shizuku expects this; otherwise every update leaves an idle daemon behind.
         exitProcess(0)
     }
@@ -517,6 +525,37 @@ class HingeUserService : IUserService.Stub {
         Log.i(TAG, "OEM rotation override: $current -> $value")
     }
 
+    private fun onScreen(on: Boolean) {
+        screenOn = on
+        worker.execute {
+            if (oemHinge == null) {
+                oemHinge = OemHinge.parse(runShell("/system/bin/settings", "get", "system", OemHinge.KEY))
+            }
+            followOemHinge()
+        }
+    }
+
+    /** Call on [worker] after the screen or the hinge has changed. */
+    private fun followOemHinge() {
+        val oem = oemHinge ?: return
+        val open = currentlyOpen
+        oem.wanted(open, screenOn)?.let { writeOemHinge(it) }
+        if (open && !oem.muted && oem.missedOpening(SystemClock.elapsedRealtime())) {
+            // The OEM's own key for "look at the hinge again". It reads the sensor and does what
+            // the user chose for opening in the device's settings, such as unlocking.
+            runShell("/system/bin/input", "keyevent", "KEYCODE_F12")
+            Log.i(TAG, "OEM hinge handling: repeated the opening")
+        }
+    }
+
+    private fun writeOemHinge(value: String) {
+        val oem = oemHinge ?: return
+        if (oem.muted == (value == OemHinge.MUTED)) return
+        val ok = runShell("/system/bin/settings", "put", "system", OemHinge.KEY, value) != null
+        if (ok) oem.written(value, SystemClock.elapsedRealtime())
+        Log.i(TAG, "OEM hinge handling := $value ${if (ok) "ok" else "failed"}")
+    }
+
     private fun runWm(vararg args: String) {
         try {
             val proc = ProcessBuilder("/system/bin/wm", *args)
@@ -560,20 +599,23 @@ class HingeUserService : IUserService.Stub {
         }
     }
 
-    /** Follows the system's log of apps coming to the front, to settle an owed switch. */
+    /** Follows the system's log of apps coming to the front, to settle an owed switch, and of the
+     *  screen going on and off. */
     private fun runAppWatcher() {
         while (watcherThread != null) {
             try {
                 // -T 1: start from the end of the log instead of replaying it.
                 val proc = ProcessBuilder(
                     "/system/bin/logcat", "-b", "events", "-v", "raw", "-T", "1",
-                    "-s", "wm_set_resumed_activity"
+                    "-s", "wm_set_resumed_activity", "screen_toggled"
                 ).redirectErrorStream(true).start()
                 appWatcherProcess = proc
                 // After starting the log, so an app that opens meanwhile isn't missed.
                 onFrontApp(focusedAppPackage())
+                screenTimes()?.let { onScreen(it.awake) }
                 proc.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
+                        if (line == "0" || line == "1") onScreen(line == "1")
                         // [user,package/.Activity,reason]
                         RESUMED_PKG.find(line)?.let {
                             onFrontApp(it.groupValues[1])
@@ -631,11 +673,11 @@ class HingeUserService : IUserService.Stub {
         }
     }
 
-    private fun screenWasOff(timeMs: Long): Boolean {
-        val times = runShell("/system/bin/dumpsys", "power")?.let { ScreenTimes.parse(it) }
-        if (times == null) Log.w(TAG, "couldn't read screen times")
-        return times?.wasOff(timeMs) ?: false
-    }
+    private fun screenWasOff(timeMs: Long): Boolean = screenTimes()?.wasOff(timeMs) ?: false
+
+    private fun screenTimes(): ScreenTimes? =
+        runShell("/system/bin/dumpsys", "power")?.let { ScreenTimes.parse(it) }
+            ?: null.also { Log.w(TAG, "couldn't read screen times") }
 
     /** While the hinge key is stuck (see [HingeKeys]), opening the hinge sends no key event.
      *  The sensor's interrupt count still goes up, so follow that until the key works again. */
@@ -676,6 +718,8 @@ class HingeUserService : IUserService.Stub {
 
     /** Reacts to the hinge having moved to its new position. */
     private fun onFlip(source: String) {
+        // First, because the unlock on opening from sleep waits for it.
+        worker.execute { followOemHinge() }
         updateActiveButtons()
         val isOpen = currentlyOpen
         val action = if (isOpen) ACTION_OPEN else ACTION_CLOSE
