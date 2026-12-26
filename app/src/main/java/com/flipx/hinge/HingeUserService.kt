@@ -660,6 +660,8 @@ class HingeUserService : IUserService.Stub {
             if (key.value == 1) runHotkey(it)
             return
         }
+        // Before anything that waits for the app, so the screen isn't dark for long.
+        if (key.code == KEY_F9 && key.value == 1) worker.execute { wakeScreen() }
         val source = "code=0x${key.code.toString(16)} v=${key.value}"
         synchronized(lock) {
             val changed = when {
@@ -671,6 +673,14 @@ class HingeUserService : IUserService.Stub {
             if (changed) onFlip(source) else Log.i(TAG, "ignored $source: hinge still ${stateName()}")
             if (hinge.stuck) watchSensor()
         }
+    }
+
+    /** KEY_F9 wakes the screen by itself, but the kernel can stamp it with the time at which the
+     *  device tried to suspend. If that is longer ago than the screen timeout, Android turns the
+     *  screen off again at once. */
+    private fun wakeScreen() {
+        val ok = runShell("/system/bin/input", "keyevent", "KEYCODE_WAKEUP") != null
+        Log.i(TAG, "opened from sleep, waking the screen: ${if (ok) "ok" else "failed"}")
     }
 
     private fun screenWasOff(timeMs: Long): Boolean = screenTimes()?.wasOff(timeMs) ?: false
