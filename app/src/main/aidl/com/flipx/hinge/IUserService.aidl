@@ -38,4 +38,8 @@ interface IUserService {
 
     /** Keeps Shizuku able to restart by itself. Called once, when its setup is finished. */
     boolean prepareShizuku() = 15;
+
+    /** Stops flips from switching launchers. Home stays with the launcher for pausedOpen, which
+     *  is ignored when not paused. See Pause. */
+    void setPaused(boolean paused, boolean pausedOpen) = 17;
 }

@@ -7,6 +7,7 @@ object Prefs {
     private const val KEY_OPEN = "open_launcher_pkg"
     private const val KEY_CLOSE = "close_launcher_pkg"
     private const val KEY_HINGE_OPEN = "hinge_is_open"
+    private const val KEY_PAUSED_OPEN = "paused_open" // only there while paused
     private const val KEY_ORIENTATION_LOCK = "orientation_lock"
     private const val KEY_SWITCH_FROM_APPS = "switch_from_apps"
     private const val KEY_STAY_PKGS = "stay_pkgs"
@@ -46,6 +47,18 @@ object Prefs {
 
     fun setHingeOpen(ctx: Context, open: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_HINGE_OPEN, open).apply()
+    }
+
+    fun pause(ctx: Context): Pause = prefs(ctx).let { p ->
+        Pause(if (p.contains(KEY_PAUSED_OPEN)) p.getBoolean(KEY_PAUSED_OPEN, true) else null)
+    }
+
+    /** Pausing keeps Home at the position the hinge has now. */
+    fun setPaused(ctx: Context, paused: Boolean) {
+        if (paused == pause(ctx).active) return
+        prefs(ctx).edit().apply {
+            if (paused) putBoolean(KEY_PAUSED_OPEN, isHingeOpen(ctx)) else remove(KEY_PAUSED_OPEN)
+        }.apply()
     }
 
     /** Whether flipx should lock the display rotation based on hinge state:

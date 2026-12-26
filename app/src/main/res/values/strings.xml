@@ -4,6 +4,7 @@
 
     <!-- Status line and setup problems -->
     <string name="status_ok">✓ Flipx-rgr is running</string>
+    <string name="status_paused">Flipx-rgr is paused</string>
     <string name="status_connecting">Connecting…</string>
     <string name="status_problem">⚠ Flipx-rgr needs setup</string>
     <string name="status_more">Status</string>
@@ -70,6 +71,11 @@
     <string name="home_role_note">Tip: if ES-DE has a \"launcher mode\" quick settings tile, turn it off. Only Flipx-rgr should be the default home.</string>
 
     <!-- Main screen -->
+    <string name="pause_label">Pause switching</string>
+    <string name="pause_note">Flips don\'t change the launcher. There\'s a quick settings tile for this too</string>
+    <string name="tile_on">On</string>
+    <string name="tile_paused">Paused</string>
+
     <string name="open_header">When open</string>
     <string name="closed_header">When closed</string>
     <string name="always_header">Always</string>

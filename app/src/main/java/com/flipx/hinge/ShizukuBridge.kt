@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 33
+    private const val SERVICE_VERSION = 35
 
     @Volatile var service: IUserService? = null
         private set
@@ -40,6 +40,8 @@ object ShizukuBridge {
                 val svc = IUserService.Stub.asInterface(binder)
                 service = svc
                 Log.i(TAG, "UserService connected")
+                // First, or the watcher could switch launchers as it starts.
+                appCtx?.let { pushPause(it) }
                 runCatching { svc.startWatch() }
                     .onFailure { Log.w(TAG, "startWatch err: ${it.message}") }
                 // Sync the user's launcher picks into the daemon's in-memory fields
@@ -136,6 +138,14 @@ object ShizukuBridge {
         runCatching {
             svc.setSwitchRules(rules.switchFromApps, rules.stay.toList(), rules.leave.toList())
         }.onFailure { Log.w(TAG, "setSwitchRules err: ${it.message}") }
+    }
+
+    /** Push whether switching is paused to the running daemon. */
+    fun pushPause(ctx: Context) {
+        val svc = service ?: return
+        val pause = Prefs.pause(ctx)
+        runCatching { svc.setPaused(pause.active, pause.pausedOpen ?: false) }
+            .onFailure { Log.w(TAG, "setPaused err: ${it.message}") }
     }
 
     /** Push the function key actions to the running daemon. */

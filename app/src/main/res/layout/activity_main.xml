@@ -18,6 +18,10 @@
             android:id="@+id/problem"
             layout="@layout/setup_problem" />
 
+        <include
+            android:id="@+id/swPause"
+            layout="@layout/row_switch" />
+
         <TextView
             style="@style/SectionHeader"
             android:text="@string/open_header" />
