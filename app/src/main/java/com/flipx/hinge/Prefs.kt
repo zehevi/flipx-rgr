@@ -7,6 +7,7 @@ object Prefs {
     private const val KEY_OPEN = "open_launcher_pkg"
     private const val KEY_CLOSE = "close_launcher_pkg"
     private const val KEY_HINGE_OPEN = "hinge_is_open"
+    private const val KEY_PAUSED_OPEN = "paused_open" // only there while paused
     private const val KEY_ORIENTATION_LOCK = "orientation_lock"
     private const val KEY_SWITCH_FROM_APPS = "switch_from_apps"
     private const val KEY_STAY_PKGS = "stay_pkgs"
@@ -15,12 +16,16 @@ object Prefs {
     private const val KEY_FN_SHORT_OPEN = "fn_short_open"
     private const val KEY_FN_SHORT_CLOSED = "fn_short_closed"
     private const val KEY_FN_LONG = "fn_long"
+    private const val KEY_HOTKEY_PREFIX = "hotkey_" // + l1, l2, r1, r2, volume_up, volume_down
     private const val KEY_SHOULDER_ENABLED = "shoulder_enabled"
     private const val KEY_SHOULDER_PREFIX = "shoulder_" // + l1, l2, r1, r2
     private const val KEY_TIMEOUT_ENABLED = "timeout_enabled"
     private const val KEY_TIMEOUT_OPEN = "timeout_open"
     private const val KEY_TIMEOUT_CLOSED = "timeout_closed"
     private const val KEY_TIMEOUT_ORIGINAL = "timeout_original"
+    private const val KEY_BRIGHTNESS_ENABLED = "brightness_enabled"
+    private const val KEY_BRIGHTNESS_MEMORY = "brightness_memory"
+    private const val KEY_SLEEP_FIXES = "sleep_fixes"
     private const val KEY_SHIZUKU_SETUP = "shizuku_setup_active"
     private const val KEY_SHIZUKU_SETTINGS = "shizuku_settings_skipped"
 
@@ -46,6 +51,18 @@ object Prefs {
 
     fun setHingeOpen(ctx: Context, open: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_HINGE_OPEN, open).apply()
+    }
+
+    fun pause(ctx: Context): Pause = prefs(ctx).let { p ->
+        Pause(if (p.contains(KEY_PAUSED_OPEN)) p.getBoolean(KEY_PAUSED_OPEN, true) else null)
+    }
+
+    /** Pausing keeps Home at the position the hinge has now. */
+    fun setPaused(ctx: Context, paused: Boolean) {
+        if (paused == pause(ctx).active) return
+        prefs(ctx).edit().apply {
+            if (paused) putBoolean(KEY_PAUSED_OPEN, isHingeOpen(ctx)) else remove(KEY_PAUSED_OPEN)
+        }.apply()
     }
 
     /** Whether flipx should lock the display rotation based on hinge state:
@@ -83,6 +100,20 @@ object Prefs {
             .apply()
     }
 
+    fun hotkeys(ctx: Context): HotkeyConfig = prefs(ctx).let { p ->
+        ComboButton.values().fold(HotkeyConfig()) { config, b ->
+            config.with(b, KeyAction.parse(p.getString(hotkeyKey(b), null), config.action(b)))
+        }
+    }
+
+    fun setHotkeys(ctx: Context, config: HotkeyConfig) {
+        prefs(ctx).edit().apply {
+            for (b in ComboButton.values()) putString(hotkeyKey(b), config.action(b).encode())
+        }.apply()
+    }
+
+    private fun hotkeyKey(button: ComboButton) = KEY_HOTKEY_PREFIX + button.name.lowercase()
+
     fun shoulderButtons(ctx: Context): ShoulderConfig = prefs(ctx).let { p ->
         val defaults = ShoulderConfig(enabled = p.getBoolean(KEY_SHOULDER_ENABLED, false))
         ShoulderButton.values().fold(defaults) { config, b ->
@@ -115,6 +146,27 @@ object Prefs {
             .putInt(KEY_TIMEOUT_CLOSED, timeouts.closedMs)
             .putInt(KEY_TIMEOUT_ORIGINAL, timeouts.originalMs)
             .apply()
+    }
+
+    fun rememberBrightness(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BRIGHTNESS_ENABLED, false)
+
+    /** Forgets the levels, so that both positions start at the current one. */
+    fun setRememberBrightness(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_BRIGHTNESS_ENABLED, enabled).remove(KEY_BRIGHTNESS_MEMORY).apply()
+    }
+
+    fun brightnessMemory(ctx: Context): BrightnessMemory =
+        BrightnessMemory.parse(prefs(ctx).getString(KEY_BRIGHTNESS_MEMORY, null))
+
+    fun setBrightnessMemory(ctx: Context, memory: BrightnessMemory) {
+        prefs(ctx).edit().putString(KEY_BRIGHTNESS_MEMORY, memory.encode()).apply()
+    }
+
+    /** On unless the user turned it off. */
+    fun sleepFixes(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SLEEP_FIXES, true)
+
+    fun setSleepFixes(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SLEEP_FIXES, enabled).apply()
     }
 
     /** Whether the user started setting up Shizuku and hasn't got it working with flipx yet. */

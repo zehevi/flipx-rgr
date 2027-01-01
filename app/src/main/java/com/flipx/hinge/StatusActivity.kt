@@ -56,6 +56,7 @@ class StatusActivity : AppCompatActivity() {
         binding.txtPermission.text = getString(R.string.status_permission, yesNo(ShizukuBridge.hasPermission()))
         binding.txtWatcher.text = getString(R.string.status_watcher, yesNo(watching))
         binding.txtHome.text = getString(R.string.status_home, Launchers.labelFor(this, home))
+        binding.txtBattery.text = getString(R.string.status_battery, yesNo(SetupStep.isBatteryUnrestricted(this)))
         binding.txtHinge.text = getString(
             R.string.status_hinge,
             getString(if (Prefs.isHingeOpen(this)) R.string.hinge_open else R.string.hinge_closed)

@@ -39,6 +39,10 @@
             style="@style/StatusLine" />
 
         <TextView
+            android:id="@+id/txtBattery"
+            style="@style/StatusLine" />
+
+        <TextView
             android:id="@+id/txtHinge"
             style="@style/StatusLine" />
 

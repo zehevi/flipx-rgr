@@ -4,6 +4,7 @@
 
     <!-- Status line and setup problems -->
     <string name="status_ok">✓ Flipx-rgr is running</string>
+    <string name="status_paused">Flipx-rgr is paused</string>
     <string name="status_connecting">Connecting…</string>
     <string name="status_problem">⚠ Flipx-rgr needs setup</string>
     <string name="status_more">Status</string>
@@ -14,12 +15,14 @@
     <string name="problem_grant">Shizuku is running. Allow Flipx-rgr to use it.</string>
     <string name="problem_watcher">The hinge watcher isn\'t running, so flips do nothing.</string>
     <string name="problem_home">Flipx-rgr isn\'t your default home, so the home button won\'t follow the hinge.</string>
+    <string name="problem_battery">Android\'s battery optimization can stop Flipx-rgr while the screen is off, and then a flip may open the wrong launcher or app.</string>
     <string name="btn_set_up_shizuku">Set up Shizuku</string>
     <string name="btn_open_shizuku">Open Shizuku</string>
     <string name="btn_grant">Grant permission</string>
     <string name="btn_bind">Start watcher</string>
     <string name="btn_stop">Stop watcher</string>
     <string name="btn_make_home">Make Flipx-rgr the home</string>
+    <string name="btn_allow_battery">Turn off for Flipx-rgr</string>
 
     <!-- Shizuku setup screen -->
     <string name="shizuku_setup_header">Set up Shizuku</string>
@@ -58,6 +61,7 @@
     <string name="status_permission">Permission granted: %s</string>
     <string name="status_watcher">Watcher active: %s</string>
     <string name="status_home">Default home: %s</string>
+    <string name="status_battery">Excluded from battery optimization: %s</string>
     <string name="status_hinge">Hinge: %s</string>
     <string name="status_last">Last event: %s</string>
     <string name="yes">yes</string>
@@ -67,31 +71,45 @@
     <string name="home_role_note">Tip: if ES-DE has a \"launcher mode\" quick settings tile, turn it off. Only Flipx-rgr should be the default home.</string>
 
     <!-- Main screen -->
+    <string name="pause_label">Pause switching</string>
+    <string name="pause_note">Flips don\'t change the launcher. There\'s a quick settings tile for this too</string>
+    <string name="tile_on">On</string>
+    <string name="tile_paused">Paused</string>
+
     <string name="open_header">When open</string>
     <string name="closed_header">When closed</string>
     <string name="always_header">Always</string>
     <string name="features_header">Features</string>
 
-    <string name="launcher_label">Launcher</string>
-    <string name="launcher_open_title">Launcher when open</string>
-    <string name="launcher_closed_title">Launcher when closed</string>
+    <string name="launcher_label">Launcher or app</string>
+    <string name="launcher_open_title">Launcher or app when open</string>
+    <string name="launcher_closed_title">Launcher or app when closed</string>
     <string name="launcher_none">None (home opens Flipx-rgr)</string>
+    <string name="target_launchers">Launchers</string>
+    <string name="target_apps">Apps</string>
+    <string name="target_apps_note">The home button then opens the app you pick</string>
 
     <string name="key_short_label">Function key, short press</string>
     <string name="key_short_open_title">Short press when open</string>
     <string name="key_short_closed_title">Short press when closed</string>
     <string name="key_long_label">Function key, long press</string>
     <string name="key_label">Use the function key</string>
-    <string name="key_note">After a long press, a stock launcher may flash up briefly</string>
+    <string name="key_note">Choose what a short press and a long press do</string>
+    <string name="hotkey_header">While holding the function key</string>
+    <string name="volume_up_label">Volume up button</string>
+    <string name="volume_down_label">Volume down button</string>
     <string name="key_app_title">Choose app</string>
     <string name="key_action_none">Nothing</string>
-    <string name="key_action_home">Go to your launcher</string>
+    <string name="key_action_home">Go to your launcher or app</string>
     <string name="key_action_play_pause">Play / pause</string>
     <string name="key_action_stop">Stop music</string>
     <string name="key_action_next">Next track</string>
     <string name="key_action_previous">Previous track</string>
     <string name="key_action_forward_10">Forward 10 seconds</string>
     <string name="key_action_back_10">Back 10 seconds</string>
+    <string name="key_action_brighter">Brightness up</string>
+    <string name="key_action_dimmer">Brightness down</string>
+    <string name="key_action_hotkey">Hotkey for other buttons</string>
     <string name="key_action_app">Open an app…</string>
 
     <string name="l1_label">L1 button</string>
@@ -100,7 +118,7 @@
     <string name="r2_label">R2 button</string>
     <string name="shoulder_label">Remap L1, L2, R1 and R2</string>
     <string name="shoulder_note">While closed and the screen is on. Games keep the normal buttons</string>
-    <string name="blocker_description">Keeps apps from also reacting to the shoulder buttons you remapped in Flipx-rgr. It can\'t see what is on your screen. Flipx-rgr turns this on and off by itself, with “Remap L1, L2, R1 and R2”.</string>
+    <string name="blocker_description">Keeps apps from also reacting to the buttons you gave another function in Flipx-rgr, and keeps the function key from changing your home app. It can\'t see what is on your screen. Flipx-rgr turns this on and off by itself, with “Remap L1, L2, R1 and R2” and “Use the function key”.</string>
     <string name="key_action_normal">Normal button</string>
 
     <string name="timeout_label">Screen timeout</string>
@@ -109,9 +127,16 @@
     <string name="timeout_feature_label">Set the screen timeout</string>
     <string name="timeout_note">Turning this off puts back your previous timeout</string>
 
+    <string name="brightness_label">Remember brightness for open and closed</string>
+    <string name="brightness_note">Adjust it as usual. A flip brings back the level you last used in that position</string>
+
+    <string name="sleep_fixes_label">Fix sleep problems</string>
+    <string name="sleep_fixes_note">Keeps apps from being closed while the device sleeps closed, and the screen from turning off right after you open it</string>
+
     <string name="leave_apps_label">Leave apps when flipping</string>
-    <string name="leave_apps_note">When off, a flip only switches between launchers</string>
+    <string name="leave_apps_note">When off, a flip only switches if you\'re in a launcher or app you picked</string>
     <string name="stay_apps_label">Games and apps to leave alone</string>
+    <string name="stay_apps_buttons_only">%s (shoulder buttons only)</string>
 
     <string name="rotation_label">Lock rotation to the hinge</string>
     <string name="rotation_note">Keeps apps from rotating on their own</string>

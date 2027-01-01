@@ -11,18 +11,24 @@ class HomeRouterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         overridePendingTransition(0, 0)
-        route()
+        route(intent)
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        route()
+        route(intent)
     }
 
-    private fun route() {
-        val open = Prefs.isHingeOpen(this)
+    private fun route(intent: Intent?) {
+        // The daemon sends the position along. A normal home press doesn't have it.
+        if (intent?.hasExtra(HingeUserService.EXTRA_OPEN) == true) {
+            Prefs.setHingeOpen(this, intent.getBooleanExtra(HingeUserService.EXTRA_OPEN, true))
+        }
+        val hingeOpen = Prefs.isHingeOpen(this)
+        val pause = Prefs.pause(this)
+        val open = pause.homePosition(hingeOpen)
         val target = if (open) Prefs.openLauncher(this) else Prefs.closeLauncher(this)
-        Log.i(TAG, "route: hingeOpen=$open target='$target'")
+        Log.i(TAG, "route: hingeOpen=$hingeOpen paused=${pause.active} target='$target'")
 
         val launched = if (target.isNotEmpty() && target != packageName) {
             launchTarget(target)
@@ -48,16 +54,24 @@ class HomeRouterActivity : Activity() {
         val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
         val component = launchIntent?.component
         if (component != null) {
+            // An ordinary app has screens of its own to return to, so it's opened like its icon would.
+            val isLauncher = Launchers.isHomeApp(this, pkg)
             val svc = ShizukuBridge.service
             if (svc != null) {
                 val componentStr = component.flattenToString()
-                val launched = runCatching { svc.launchComponent(componentStr) }
-                    .getOrDefault(false)
+                val launched = runCatching {
+                    if (isLauncher) svc.launchComponent(componentStr) else svc.openApp(componentStr)
+                }.getOrDefault(false)
                 if (launched) {
                     Log.i(TAG, "launched via Shizuku: $componentStr")
                     return true
                 }
                 Log.w(TAG, "Shizuku launch failed for $componentStr; falling back to startActivity")
+            }
+            if (!isLauncher) {
+                // Launcher icons don't set the package. If Android sees a different intent than the
+                // one that started the app, it adds a second copy of its first screen.
+                launchIntent.setPackage(null).addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
             }
             return runCatching {
                 startActivity(launchIntent.addFlags(

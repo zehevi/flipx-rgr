@@ -17,6 +17,12 @@ class OwedSwitch {
         owed = !switchedNow
     }
 
+    /** Home now follows another position without a flip, because switching was paused or resumed.
+     *  Flips made while paused show up here on resuming, so there and back owes nothing. */
+    fun onHomeMoved(from: Boolean, to: Boolean) {
+        if (from != to) owed = true
+    }
+
     /** Call when [shown] comes to the front. True if it's the wrong launcher and a switch is
      *  owed. The switch stays owed until [settle] or the right launcher appears. */
     fun isDue(shown: String, target: String, other: String): Boolean {

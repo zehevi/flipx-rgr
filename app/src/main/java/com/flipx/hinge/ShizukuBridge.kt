@@ -14,7 +14,7 @@ object ShizukuBridge {
 
     // Bump on every UserService code change — Shizuku restarts the daemon when the
     // version increments (otherwise it keeps the old loaded class running).
-    private const val SERVICE_VERSION = 32
+    private const val SERVICE_VERSION = 47
 
     @Volatile var service: IUserService? = null
         private set
@@ -40,6 +40,8 @@ object ShizukuBridge {
                 val svc = IUserService.Stub.asInterface(binder)
                 service = svc
                 Log.i(TAG, "UserService connected")
+                // First, or the watcher could switch launchers as it starts.
+                appCtx?.let { pushPause(it) }
                 runCatching { svc.startWatch() }
                     .onFailure { Log.w(TAG, "startWatch err: ${it.message}") }
                 // Sync the user's launcher picks into the daemon's in-memory fields
@@ -50,9 +52,12 @@ object ShizukuBridge {
                     }.onFailure { Log.w(TAG, "setLaunchers err: ${it.message}") }
                     pushSwitchRules(ctx)
                     pushFunctionKey(ctx)
+                    pushHotkeys(ctx)
                     pushShoulderButtons(ctx)
                     pushButtonBlocker()
                     pushScreenTimeouts(ctx)
+                    pushBrightness(ctx)
+                    pushSleepFixes(ctx)
                     finishShizukuSetup(ctx)
                     // Reapply the orientation-lock preference — wm flag resets across reboots
                     runCatching {
@@ -69,7 +74,9 @@ object ShizukuBridge {
             service = null
             Log.i(TAG, "UserService disconnected")
             // Nobody is left to run the actions, so give the buttons back to the apps.
-            runCatching { ButtonBlocker.current?.binder?.block(0) }
+            runCatching {
+                ButtonBlocker.current?.binder?.let { it.block(0); it.holdFunctionKey(false) }
+            }
             listener?.onDisconnected()
         }
     }
@@ -138,6 +145,14 @@ object ShizukuBridge {
         }.onFailure { Log.w(TAG, "setSwitchRules err: ${it.message}") }
     }
 
+    /** Push whether switching is paused to the running daemon. */
+    fun pushPause(ctx: Context) {
+        val svc = service ?: return
+        val pause = Prefs.pause(ctx)
+        runCatching { svc.setPaused(pause.active, pause.pausedOpen ?: false) }
+            .onFailure { Log.w(TAG, "setPaused err: ${it.message}") }
+    }
+
     /** Push the function key actions to the running daemon. */
     fun pushFunctionKey(ctx: Context) {
         val svc = service ?: return
@@ -145,6 +160,13 @@ object ShizukuBridge {
         runCatching {
             svc.setFunctionKey(c.enabled, c.shortOpen.encode(), c.shortClosed.encode(), c.long.encode())
         }.onFailure { Log.w(TAG, "setFunctionKey err: ${it.message}") }
+    }
+
+    /** Push the function key combinations to the running daemon. */
+    fun pushHotkeys(ctx: Context) {
+        val svc = service ?: return
+        runCatching { svc.setHotkeys(Prefs.hotkeys(ctx).encode()) }
+            .onFailure { Log.w(TAG, "setHotkeys err: ${it.message}") }
     }
 
     /** Push the shoulder button actions to the running daemon. */
@@ -178,6 +200,20 @@ object ShizukuBridge {
         runCatching {
             svc.setScreenTimeouts(t.enabled, t.openMs, t.closedMs, t.originalMs)
         }.onFailure { Log.w(TAG, "setScreenTimeouts err: ${it.message}") }
+    }
+
+    /** Push whether to remember the brightness, and the levels in case the daemon is new. */
+    fun pushBrightness(ctx: Context) {
+        val svc = service ?: return
+        runCatching {
+            svc.rememberBrightness(Prefs.rememberBrightness(ctx), Prefs.brightnessMemory(ctx).encode())
+        }.onFailure { Log.w(TAG, "rememberBrightness err: ${it.message}") }
+    }
+
+    fun pushSleepFixes(ctx: Context) {
+        val svc = service ?: return
+        runCatching { svc.setSleepFixes(Prefs.sleepFixes(ctx)) }
+            .onFailure { Log.w(TAG, "setSleepFixes err: ${it.message}") }
     }
 
     private fun bind() {

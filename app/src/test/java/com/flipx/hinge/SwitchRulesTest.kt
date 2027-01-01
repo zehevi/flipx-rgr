@@ -18,6 +18,12 @@ class SwitchRulesTest {
         assertTrue(on.copy(stay = launchers).shouldSwitch("com.open.launcher", launchers))
     }
 
+    @Test fun emulatorPickedAsTarget_stillSwitches() {
+        val targets = launchers + "org.ppsspp.ppsspp"
+        assertTrue(SwitchRules().shouldSwitch("org.ppsspp.ppsspp", targets))
+        assertTrue(on.shouldSwitch("org.ppsspp.ppsspp", targets))
+    }
+
     @Test fun featureOff_staysInEveryApp() {
         assertFalse(SwitchRules().shouldSwitch("com.spotify.music", launchers))
         assertFalse(SwitchRules().shouldSwitch("com.retroarch.aarch64", launchers))

@@ -5,6 +5,8 @@
     <!-- Only to download and install Shizuku-Next, when the user asks for it. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- To ask the user to exclude flipx, or the device's power saver force-stops it. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -32,6 +34,10 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Long press on the quick settings tile. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
         </activity>
 
@@ -81,6 +87,7 @@
             <intent-filter>
                 <action android:name="flipx.HINGE_OPEN" />
                 <action android:name="flipx.HINGE_CLOSE" />
+                <action android:name="flipx.BRIGHTNESS" />
             </intent-filter>
         </receiver>
 
@@ -95,6 +102,21 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/button_blocker" />
+        </service>
+
+        <!-- Quick settings tile that pauses launcher switching. -->
+        <service
+            android:name=".PauseTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
         </service>
 
         <provider

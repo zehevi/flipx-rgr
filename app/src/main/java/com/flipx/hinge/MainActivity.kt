@@ -47,10 +47,10 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         binding.rowStatus.value.setText(R.string.status_more)
 
         row(binding.rowOpenLauncher, R.string.launcher_label) {
-            pickLauncher(R.string.launcher_open_title) { Prefs.setOpenLauncher(this, it) }
+            pickLauncher(R.string.launcher_open_title, Prefs.openLauncher(this)) { Prefs.setOpenLauncher(this, it) }
         }
         row(binding.rowClosedLauncher, R.string.launcher_label) {
-            pickLauncher(R.string.launcher_closed_title) { Prefs.setCloseLauncher(this, it) }
+            pickLauncher(R.string.launcher_closed_title, Prefs.closeLauncher(this)) { Prefs.setCloseLauncher(this, it) }
         }
         row(binding.rowOpenKey, R.string.key_short_label) {
             pickKeyAction(R.string.key_short_open_title, PRESS_ACTIONS) { c, a -> c.copy(shortOpen = a) }
@@ -62,6 +62,13 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             row(row, shoulderLabel(button)) {
                 pickAction(shoulderLabel(button), PRESS_ACTIONS, R.string.key_action_normal) { action ->
                     saveShoulderButtons { it.with(button, action) }
+                }
+            }
+        }
+        for ((button, row) in hotkeyRows) {
+            row(row, hotkeyLabel(button)) {
+                pickAction(hotkeyLabel(button), PRESS_ACTIONS, R.string.key_action_normal) { action ->
+                    saveHotkeys { it.with(button, action) }
                 }
             }
         }
@@ -85,6 +92,21 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         )
     }
 
+    private val hotkeyRows by lazy {
+        listOf(
+            ComboButton.VOLUME_UP to binding.rowHotkeyVolumeUp,
+            ComboButton.VOLUME_DOWN to binding.rowHotkeyVolumeDown,
+            ComboButton.L1 to binding.rowHotkeyL1, ComboButton.L2 to binding.rowHotkeyL2,
+            ComboButton.R1 to binding.rowHotkeyR1, ComboButton.R2 to binding.rowHotkeyR2,
+        )
+    }
+
+    private fun hotkeyLabel(button: ComboButton): Int = when {
+        button.shoulder != null -> shoulderLabel(button.shoulder)
+        button == ComboButton.VOLUME_UP -> R.string.volume_up_label
+        else -> R.string.volume_down_label
+    }
+
     private fun shoulderLabel(button: ShoulderButton): Int = when (button) {
         ShoulderButton.L1 -> R.string.l1_label
         ShoulderButton.L2 -> R.string.l2_label
@@ -93,6 +115,14 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
     }
 
     private fun setUpSwitches() {
+        switch(
+            binding.swPause, R.string.pause_label, R.string.pause_note,
+            Prefs.pause(this).active
+        ) { on ->
+            Prefs.setPaused(this, on)
+            ShizukuBridge.pushPause(this)
+            renderStatus()
+        }
         switch(
             binding.swLeaveApps, R.string.leave_apps_label, R.string.leave_apps_note,
             Prefs.switchRules(this).switchFromApps
@@ -117,6 +147,20 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             Prefs.screenTimeouts(this).enabled
         ) { on ->
             saveScreenTimeouts { if (on) it.turnedOn(TimeoutChoices.current(this)) else it.copy(enabled = false) }
+        }
+        switch(
+            binding.swBrightness, R.string.brightness_label, R.string.brightness_note,
+            Prefs.rememberBrightness(this)
+        ) { on ->
+            Prefs.setRememberBrightness(this, on)
+            ShizukuBridge.pushBrightness(this)
+        }
+        switch(
+            binding.swSleepFixes, R.string.sleep_fixes_label, R.string.sleep_fixes_note,
+            Prefs.sleepFixes(this)
+        ) { on ->
+            Prefs.setSleepFixes(this, on)
+            ShizukuBridge.pushSleepFixes(this)
         }
     }
 
@@ -147,6 +191,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private fun renderSettings() {
         val key = Prefs.functionKey(this)
+        val hotkeys = Prefs.hotkeys(this)
         val shoulder = Prefs.shoulderButtons(this)
         val timeouts = Prefs.screenTimeouts(this)
         binding.rowOpenLauncher.value.text = Launchers.labelFor(this, Prefs.openLauncher(this))
@@ -162,6 +207,12 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             row.root.isVisible = shoulder.enabled
         }
 
+        for ((button, row) in hotkeyRows) {
+            row.value.text = actionText(hotkeys.action(button), R.string.key_action_normal)
+            row.root.isVisible = key.isHotkey
+        }
+        binding.hotkeyHeader.isVisible = key.isHotkey
+
         for (r in listOf(binding.rowOpenKey, binding.rowClosedKey, binding.rowLongKey)) r.root.isVisible = key.enabled
         for (r in listOf(binding.rowOpenTimeout, binding.rowClosedTimeout)) r.root.isVisible = timeouts.enabled
         binding.rowStayApps.root.isVisible = Prefs.switchRules(this).switchFromApps || shoulder.enabled
@@ -169,6 +220,9 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     private fun renderStatus() {
         val step = SetupStep.next(this)
+        // The tile can change this while the screen is open.
+        val paused = Prefs.pause(this).active
+        binding.swPause.toggle.isChecked = paused
         // Binding the daemon takes a moment; don't report that as a problem.
         val connecting = step == SetupStep.START_WATCHER &&
             SystemClock.elapsedRealtime() - resumedAt < CONNECT_GRACE_MS
@@ -176,6 +230,7 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             when {
                 connecting -> R.string.status_connecting
                 step != null -> R.string.status_problem
+                paused -> R.string.status_paused
                 else -> R.string.status_ok
             }
         )
@@ -211,6 +266,12 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         renderSettings()
     }
 
+    private fun saveHotkeys(change: (HotkeyConfig) -> HotkeyConfig) {
+        Prefs.setHotkeys(this, change(Prefs.hotkeys(this)))
+        ShizukuBridge.pushHotkeys(this)
+        renderSettings()
+    }
+
     private fun saveShoulderButtons(change: (ShoulderConfig) -> ShoulderConfig) {
         Prefs.setShoulderButtons(this, change(Prefs.shoulderButtons(this)))
         ShizukuBridge.pushShoulderButtons(this)
@@ -243,15 +304,37 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
 
     // --- pickers ---
 
-    private fun pickLauncher(title: Int, save: (String) -> Unit) {
-        val installed = Launchers.listHomeApps(this)
-        val labels = listOf(getString(R.string.launcher_none)) + installed.map { it.label }
-        AlertDialog.Builder(this)
+    /** Offers every launcher and every other app, in separate groups. */
+    private fun pickLauncher(title: Int, current: String, save: (String) -> Unit) {
+        // Loading the list takes a moment; don't open it twice.
+        val rows = listOf(binding.rowOpenLauncher.root, binding.rowClosedLauncher.root)
+        rows.forEach { it.isEnabled = false }
+        Thread {
+            val choices = TargetRows.build(
+                getString(R.string.launcher_none),
+                Launchers.listHomeApps(this),
+                Launchers.listLaunchableApps(this),
+            )
+            runOnUiThread {
+                rows.forEach { it.isEnabled = true }
+                if (!isFinishing && !isDestroyed) showLauncherDialog(title, choices, current, save)
+            }
+        }.start()
+    }
+
+    private fun showLauncherDialog(title: Int, rows: List<TargetRow>, current: String, save: (String) -> Unit) {
+        val builder = AlertDialog.Builder(this)
+        builder
             .setTitle(title)
-            .setItems(labels.toTypedArray()) { _, which ->
-                save(if (which == 0) "" else installed[which - 1].pkg)
-                ShizukuBridge.pushLaunchers(this)
-                renderSettings()
+            .setSingleChoiceItems(
+                TargetAdapter(builder.context, rows), TargetRows.indexOf(rows, current)
+            ) { dialog, which ->
+                (rows[which] as? TargetRow.Choice)?.let {
+                    save(it.app.pkg)
+                    ShizukuBridge.pushLaunchers(this)
+                    renderSettings()
+                    dialog.dismiss()
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -282,7 +365,10 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
         KeyAction.Type.PREVIOUS -> R.string.key_action_previous
         KeyAction.Type.FORWARD_10 -> R.string.key_action_forward_10
         KeyAction.Type.BACK_10 -> R.string.key_action_back_10
+        KeyAction.Type.BRIGHTER -> R.string.key_action_brighter
+        KeyAction.Type.DIMMER -> R.string.key_action_dimmer
         KeyAction.Type.APP -> R.string.key_action_app
+        KeyAction.Type.HOTKEY -> R.string.key_action_hotkey
     }
 
     private fun pickKeyAction(
@@ -321,11 +407,18 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
     private fun pickStayApps() {
         val row = binding.rowStayApps.root
         row.isEnabled = false // loading the list takes a moment; don't open it twice
-        val launchers = setOf(Prefs.openLauncher(this), Prefs.closeLauncher(this))
+        val targets = setOf(Prefs.openLauncher(this), Prefs.closeLauncher(this))
+        val buttonsRemapped = Prefs.shoulderButtons(this).enabled
         Thread {
             val rules = Prefs.switchRules(this)
+            // A flip always leaves the two targets. But if one is an ordinary app, such as a game,
+            // its tick still decides whether it gets the normal shoulder buttons.
             val apps = Launchers.listLaunchableApps(this)
-                .filter { it.pkg !in launchers }
+                .filter { it.pkg !in targets || (buttonsRemapped && !Launchers.isHomeApp(this, it.pkg)) }
+                .map {
+                    if (it.pkg !in targets) it
+                    else it.copy(label = getString(R.string.stay_apps_buttons_only, it.label))
+                }
                 .sortedByDescending { rules.staysIn(it.pkg) } // stable: stays alphabetical
             runOnUiThread {
                 row.isEnabled = true
@@ -357,8 +450,9 @@ class MainActivity : AppCompatActivity(), ShizukuBridge.Listener {
             KeyAction.Type.APP, KeyAction.Type.PLAY_PAUSE, KeyAction.Type.STOP,
             KeyAction.Type.NEXT, KeyAction.Type.PREVIOUS,
             KeyAction.Type.FORWARD_10, KeyAction.Type.BACK_10,
+            KeyAction.Type.BRIGHTER, KeyAction.Type.DIMMER,
             KeyAction.Type.HOME, KeyAction.Type.NONE,
         )
-        private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOME)
+        private val LONG_PRESS_ACTIONS = listOf(KeyAction.Type.APP, KeyAction.Type.HOTKEY, KeyAction.Type.HOME)
     }
 }

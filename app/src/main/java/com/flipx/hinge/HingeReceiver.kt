@@ -6,7 +6,8 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Catches explicit broadcasts from the Shizuku UserService and persists hinge state.
+ * Catches explicit broadcasts from the Shizuku UserService and persists hinge state
+ * and the brightness of each hinge position.
  *
  * Why a BroadcastReceiver instead of a Service: Android 12+ blocks shell uid from
  * starting services in apps that have been in the background more than a minute or so
@@ -24,6 +25,10 @@ class HingeReceiver : BroadcastReceiver() {
             HingeUserService.ACTION_CLOSE -> {
                 Prefs.setHingeOpen(context, false)
                 Log.i(TAG, "state := closed via receiver")
+            }
+            HingeUserService.ACTION_BRIGHTNESS -> {
+                val memory = intent.getStringExtra(HingeUserService.EXTRA_BRIGHTNESS)
+                Prefs.setBrightnessMemory(context, BrightnessMemory.parse(memory))
             }
             else -> Log.w(TAG, "unknown action: ${intent.action}")
         }

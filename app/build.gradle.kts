@@ -11,8 +11,8 @@ android {
         applicationId = "com.flipx.hinge"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
 
     buildFeatures {
@@ -42,6 +42,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // android.util.Log does nothing in unit tests, instead of throwing.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {

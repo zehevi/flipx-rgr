@@ -45,11 +45,11 @@ data class ShoulderConfig(
 
 /** Decides which key events to hide. A release always follows its press, even if [blocked]
  *  changed in between, so no app sees half of one. */
-class BlockedPresses {
-    var blocked: Set<ShoulderButton> = emptySet()
-    private val held = mutableSetOf<ShoulderButton>()
+class BlockedPresses<B> {
+    var blocked: Set<B> = emptySet()
+    private val held = mutableSetOf<B>()
 
-    fun onKey(button: ShoulderButton, down: Boolean): Boolean = when {
+    fun onKey(button: B, down: Boolean): Boolean = when {
         !down -> held.remove(button)
         button in blocked -> { held.add(button); true }
         else -> { held.remove(button); false }

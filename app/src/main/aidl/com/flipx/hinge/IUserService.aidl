@@ -19,6 +19,7 @@ interface IUserService {
      */
     void setOrientationLock(boolean enabled) = 8;
 
+    /** Brings a launcher to the front without restarting it. For other apps, use openApp. */
     boolean launchComponent(String componentName) = 9;
 
     /** Whether a flip also leaves ordinary apps, plus the user's per-app exceptions. See SwitchRules. */
@@ -38,4 +39,23 @@ interface IUserService {
 
     /** Keeps Shizuku able to restart by itself. Called once, when its setup is finished. */
     boolean prepareShizuku() = 15;
+
+    /** Opens an app the way a launcher icon does, so a running app resumes where it was. */
+    boolean openApp(String componentName) = 16;
+
+    /** Stops flips from switching launchers. Home stays with the launcher for pausedOpen, which
+     *  is ignored when not paused. See Pause. */
+    void setPaused(boolean paused, boolean pausedOpen) = 17;
+
+    /** Keeps a separate brightness for each hinge position. The levels, encoded by
+     *  BrightnessMemory, only count when this turns it on: after that the daemon's are newer. */
+    void rememberBrightness(boolean enabled, String levels) = 18;
+
+    /** What other buttons do while the function key is held, encoded by HotkeyConfig. Only has an
+     *  effect while its long press is set to HOTKEY. */
+    void setHotkeys(in List<String> actions) = 19;
+
+    /** Works around the device's own bugs while it sleeps closed, and when it's opened from sleep.
+     *  See OemHinge and HingeUserService.wakeScreen. */
+    void setSleepFixes(boolean enabled) = 20;
 }
